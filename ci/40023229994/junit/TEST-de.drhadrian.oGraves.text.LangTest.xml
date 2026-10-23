@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.text.LangTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-10-23T20:59:46.411Z" hostname="runnervm8k3b6" time="0.74">
+  <properties/>
+  <testcase name="argumentsAreInserted()" classname="de.drhadrian.oGraves.text.LangTest" time="0.052"/>
+  <testcase name="messagesRenderInTheClientLanguageWithThePrefix()" classname="de.drhadrian.oGraves.text.LangTest" time="0.028"/>
+  <testcase name="extraLanguageFilesAreLoadedAndCompleted()" classname="de.drhadrian.oGraves.text.LangTest" time="0.062"/>
+  <testcase name="unknownTagsFallBackToTheBundledValue()" classname="de.drhadrian.oGraves.text.LangTest" time="0.142"/>
+  <testcase name="missingKeysAreAddedToTheAdminFileKeepingEditedValues()" classname="de.drhadrian.oGraves.text.LangTest" time="0.068"/>
+  <testcase name="reloadReplacesTheStoreAndDisableRemovesIt()" classname="de.drhadrian.oGraves.text.LangTest" time="0.052"/>
+  <testcase name="unreadableFileIsReportedAndNeverOverwritten()" classname="de.drhadrian.oGraves.text.LangTest" time="0.112"/>
+  <testcase name="valuesThatAreNotTextFallBack()" classname="de.drhadrian.oGraves.text.LangTest" time="0.069"/>
+  <testcase name="bundledFilesLoadWithoutProblems()" classname="de.drhadrian.oGraves.text.LangTest" time="0.024"/>
+  <testcase name="prefixUsesThePaletteAndTheConfiguredName()" classname="de.drhadrian.oGraves.text.LangTest" time="0.12"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

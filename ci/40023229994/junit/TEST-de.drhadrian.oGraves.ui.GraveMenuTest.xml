@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.ui.GraveMenuTest" tests="9" skipped="0" failures="1" errors="0" timestamp="2026-10-23T20:59:47.561Z" hostname="runnervm8k3b6" time="0.794">
+  <properties/>
+  <testcase name="clicksInTheOwnInventoryAndOnFillerDoNothing()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.026"/>
+  <testcase name="untrustedPlayersAreRefusedEvenWithAStaleMenu()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.04"/>
+  <testcase name="pagesAndClose()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.034"/>
+  <testcase name="opensWithItemsFillerAndNavigation()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.373"/>
+  <testcase name="shiftClicksNumberKeysAndDoubleClicksAreHandledTheSameWay()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.043"/>
+  <testcase name="twoViewersCantBothTakeTheLastItem()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.109"/>
+  <testcase name="menusCloseOnReloadAndDisable()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.076">
+    <failure message="java.lang.NullPointerException: Cannot invoke &quot;org.bukkit.inventory.Inventory.getType()&quot; because the return value of &quot;org.bukkit.inventory.InventoryView.getTopInventory()&quot; is null" type="java.lang.NullPointerException">java.lang.NullPointerException: Cannot invoke &quot;org.bukkit.inventory.Inventory.getType()&quot; because the return value of &quot;org.bukkit.inventory.InventoryView.getTopInventory()&quot; is null
+	at de.drhadrian.oGraves.ui.GraveMenuTest.menusCloseOnReloadAndDisable(GraveMenuTest.java:174)
+</failure>
+  </testcase>
+  <testcase name="draggingIsCancelled()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.043"/>
+  <testcase name="clickingAnItemTakesIt()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.047"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

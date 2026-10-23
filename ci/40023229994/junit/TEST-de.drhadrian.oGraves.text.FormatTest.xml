@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.text.FormatTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-10-23T20:59:46.026Z" hostname="runnervm8k3b6" time="0.341">
+  <properties/>
+  <testcase name="coordinatesAreNotGrouped()" classname="de.drhadrian.oGraves.text.FormatTest" time="0.027"/>
+  <testcase name="itemAmounts()" classname="de.drhadrian.oGraves.text.FormatTest" time="0.047"/>
+  <testcase name="mainWorldsGetTranslatedNames()" classname="de.drhadrian.oGraves.text.FormatTest" time="0.023"/>
+  <testcase name="percent()" classname="de.drhadrian.oGraves.text.FormatTest" time="0.138"/>
+  <testcase name="dates()" classname="de.drhadrian.oGraves.text.FormatTest" time="0.021"/>
+  <testcase name="integers()" classname="de.drhadrian.oGraves.text.FormatTest" time="0.022"/>
+  <testcase name="decimalsHaveAtMostTwoDigits()" classname="de.drhadrian.oGraves.text.FormatTest" time="0.029"/>
+  <testcase name="durationsShowTheTwoLargestNonZeroUnits()" classname="de.drhadrian.oGraves.text.FormatTest" time="0.03"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

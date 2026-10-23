@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.GraveLifecycleTest" tests="20" skipped="1" failures="7" errors="0" timestamp="2026-10-23T20:48:08.482Z" hostname="runnervm8k3b6" time="2.061">
+  <properties/>
+  <testcase name="strangersCantLootTrustedPlayersCanAndTheOwnerIsTold()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.441"/>
+  <testcase name="ownersAreWarnedOnceShortlyBeforeExpiry()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.11"/>
+  <testcase name="solidBlocksAreReplacedAndPutBackAfterwards()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.107">
+    <failure message="org.opentest4j.AssertionFailedError: expected: &lt;STONE&gt; but was: &lt;STONE_BRICK_WALL&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;STONE&gt; but was: &lt;STONE_BRICK_WALL&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1199)
+	at de.drhadrian.oGraves.grave.GraveLifecycleTest.solidBlocksAreReplacedAndPutBackAfterwards(GraveLifecycleTest.java:195)
+</failure>
+  </testcase>
+  <testcase name="expiredGravesLoseTheTombstoneKeepTheItemsAndTellTheOfflineOwner()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.143">
+    <failure message="org.opentest4j.AssertionFailedError: expected: &lt;AIR&gt; but was: &lt;STONE_BRICK_WALL&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;AIR&gt; but was: &lt;STONE_BRICK_WALL&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1199)
+	at de.drhadrian.oGraves.grave.GraveLifecycleTest.expiredGravesLoseTheTombstoneKeepTheItemsAndTellTheOfflineOwner(GraveLifecycleTest.java:345)
+</failure>
+  </testcase>
+  <testcase name="containersAndOtherGravesAreNeverReplaced()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.09"/>
+  <testcase name="trustNeedsThePermissionAndOwnership()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.084"/>
+  <testcase name="noGraveWithKeepInventoryNothingToDropOnlyXpTheVoidOrWithoutPermission()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.091"/>
+  <testcase name="untrustingTakesTheRightAway()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.088"/>
+  <testcase name="extendingAndRemovingNeedTheirPermissions()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.081"/>
+  <testcase name="aRollbackThatPutTheOriginalBlocksBackIsRepaired()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.078">
+    <failure message="java.lang.IllegalArgumentException: Can not apply block data key to 'minecraft:stone_brick_wall': east" type="java.lang.IllegalArgumentException">java.lang.IllegalArgumentException: Can not apply block data key to 'minecraft:stone_brick_wall': east
+	at com.google.common.base.Preconditions.checkArgument(Preconditions.java:141)
+	at org.mockbukkit.mockbukkit.block.data.BlockDataMock.createNewData(BlockDataMock.java:128)
+	at org.mockbukkit.mockbukkit.block.data.BlockDataMock.newData(BlockDataMock.java:101)
+	at org.mockbukkit.mockbukkit.ServerMock.createBlockData(ServerMock.java:2273)
+	at org.mockbukkit.mockbukkit.ServerMock.createBlockData(ServerMock.java:2266)
+	at org.bukkit.Bukkit.createBlockData(Bukkit.java:2593)
+	at de.drhadrian.oGraves.grave.GraveService.onChunkReady(GraveService.java:254)
+	at de.drhadrian.oGraves.grave.GraveLifecycleTest.aRollbackThatPutTheOriginalBlocksBackIsRepaired(GraveLifecycleTest.java:431)
+</failure>
+  </testcase>
+  <testcase name="graveBlocksCantBeBroken()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.084"/>
+  <testcase name="staffRestoreGivesEverythingBackAndRemovesTheGrave()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.081"/>
+  <testcase name="lockedStorageMeansVanillaDrops()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.072"/>
+  <testcase name="ownerGetsEverythingBackIntoTheSameSlotsAndTheGraveDisappears()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.08">
+    <failure message="org.opentest4j.AssertionFailedError: original blocks back ==&gt; expected: &lt;AIR&gt; but was: &lt;STONE_BRICK_WALL&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: original blocks back ==&gt; expected: &lt;AIR&gt; but was: &lt;STONE_BRICK_WALL&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1210)
+	at de.drhadrian.oGraves.grave.GraveLifecycleTest.ownerGetsEverythingBackIntoTheSameSlotsAndTheGraveDisappears(GraveLifecycleTest.java:217)
+</failure>
+  </testcase>
+  <testcase name="expiredGravesCantBeLootedByTheOwner()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.079"/>
+  <testcase name="deathCreatesAGraveWithTheItemsAndXpAndATombstone()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.07">
+    <failure message="org.opentest4j.AssertionFailedError: the head carries the hidden grave tag ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: the head carries the hidden grave tag ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+	at de.drhadrian.oGraves.grave.GraveLifecycleTest.deathCreatesAGraveWithTheItemsAndXpAndATombstone(GraveLifecycleTest.java:131)
+</failure>
+  </testcase>
+  <testcase name="headCarriesTheTagEvenWithoutStorage()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.072">
+    <failure message="org.opentest4j.AssertionFailedError: expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:190)
+	at de.drhadrian.oGraves.grave.GraveLifecycleTest.headCarriesTheTagEvenWithoutStorage(GraveLifecycleTest.java:447)
+</failure>
+  </testcase>
+  <testcase name="theMenuTakesSingleStacksAndRejectsStaleClicks()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.104">
+    <skipped message="org.mockbukkit.mockbukkit.exception.UnimplementedOperationException: Not implemented" type="org.mockbukkit.mockbukkit.exception.UnimplementedOperationException">org.mockbukkit.mockbukkit.exception.UnimplementedOperationException: Not implemented
+	at org.mockbukkit.mockbukkit.inventory.InventoryMock.getHolder(InventoryMock.java:354)
+	at de.drhadrian.oGraves.ui.GraveMenus.closeFor(GraveMenus.java:144)
+	at de.drhadrian.oGraves.ui.GraveMenus.closeEverything(GraveMenus.java:177)
+	at de.drhadrian.oGraves.Main.onDisable(Main.java:205)
+	at org.bukkit.plugin.java.JavaPlugin.setEnabled(JavaPlugin.java:286)
+	at org.mockbukkit.mockbukkit.plugin.MockBukkitPluginLoader.disablePlugin(MockBukkitPluginLoader.java:64)
+	at org.mockbukkit.mockbukkit.plugin.PluginManagerMock.disablePlugin(PluginManagerMock.java:942)
+	at org.mockbukkit.mockbukkit.plugin.PluginManagerMock.disablePlugins(PluginManagerMock.java:817)
+	at org.mockbukkit.mockbukkit.MockBukkit.unmock(MockBukkit.java:389)
+	at de.drhadrian.oGraves.support.PluginTestBase.stopServer(PluginTestBase.java:31)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+</skipped>
+  </testcase>
+  <testcase name="graveSurvivesAReload()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.016">
+    <failure message="java.lang.IllegalStateException: Already mocking" type="java.lang.IllegalStateException">java.lang.IllegalStateException: Already mocking
+	at org.mockbukkit.mockbukkit.MockBukkit.mock(MockBukkit.java:84)
+	at org.mockbukkit.mockbukkit.MockBukkit.mock(MockBukkit.java:69)
+	at de.drhadrian.oGraves.support.PluginTestBase.startServer(PluginTestBase.java:24)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:565)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1604)
+</failure>
+  </testcase>
+  <testcase name="aFullInventoryLeavesTheRestInTheGrave()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.067"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

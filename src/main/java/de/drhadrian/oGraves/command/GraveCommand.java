@@ -239,7 +239,7 @@ public final class GraveCommand {
     }
 
     /** Clickable text in primary with a hover saying what the click does (guideline §6). */
-    private static Component clickable(final String text, final ClickEvent click, final String hoverKey) {
+    private static Component clickable(final String text, final ClickEvent<?> click, final String hoverKey) {
         return Component.text(text, Palette.PRIMARY).clickEvent(click).hoverEvent(HoverEvent.showText(Msg.of(hoverKey)));
     }
 
@@ -394,7 +394,7 @@ public final class GraveCommand {
 
     private int expiredList(final CommandSender sender, final int page) {
         final List<Grave> expired = this.service.registry().all().stream().filter(g -> !g.isActive())
-            .sorted(Comparator.comparingLong(Grave::expiresAt).reversed()).toList();
+            .sorted(Comparator.comparingLong((Grave g) -> g.expiresAt()).reversed()).toList();
         this.printGraves(sender, Msg.of("ograves.list.header-expired"), expired, page, null);
         return Command.SINGLE_SUCCESS;
     }

@@ -33,7 +33,6 @@ java {
 tasks {
     compileJava {
         options.encoding = "UTF-8"
-        options.compilerArgs.addAll(listOf("-Xlint:all", "-Xlint:-processing", "-Xlint:-serial"))
     }
 
     compileTestJava {

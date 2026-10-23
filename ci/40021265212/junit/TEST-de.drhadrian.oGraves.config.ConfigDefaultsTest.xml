@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.config.ConfigDefaultsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-10-23T20:43:45.645Z" hostname="runnervm8k3b6" time="3.302">
+  <properties/>
+  <testcase name="bundledConfigLoadsWithoutWarnings()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="2.704"/>
+  <testcase name="baseBlocksAreAWallPostAndATopSlab()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.153"/>
+  <testcase name="bundledConfigIsAtTheCurrentVersion()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.083"/>
+  <testcase name="thePluginStartsWithoutConfigProblems()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.107"/>
+  <testcase name="defaultsAreTheDocumentedOnes()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.131"/>
+  <testcase name="freshCopyNeedsNoUpdate(Path)" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.108"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+]]></system-err>
+</testsuite>

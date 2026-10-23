@@ -336,7 +336,7 @@ public final class GraveCommand {
 
     private String authors() {
         final List<String> authors = this.plugin.getPluginMeta().getAuthors();
-        return String.join(", ", authors);
+        return authors == null ? "" : String.join(", ", authors);
     }
 
     /** What the plugin does, then version and authors (read from plugin.yml, never hardcoded). */

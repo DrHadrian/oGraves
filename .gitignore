@@ -1,0 +1,15 @@
+# Gradle / IntelliJ
+.gradle/
+build/
+out/
+.idea/
+*.iml
+
+# Local test server and local-only folders
+run/
+backups/
+_to_delete/
+
+# OS
+.DS_Store
+Thumbs.db

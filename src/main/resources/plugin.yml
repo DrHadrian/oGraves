@@ -1,0 +1,5 @@
+name: oGraves
+version: '${version}'
+main: de.drhadrian.oGraves.Main
+api-version: '26.3'
+authors: [ DrHadrian ]

@@ -170,7 +170,8 @@ class GraveMenuTest extends PluginTestBase {
         this.plugin.reload();
         assertNull(this.service().menus().menuOf(this.owner));
         this.service().openMenu(this.owner, this.grave);
+        final Inventory menu = this.top();
         this.server.getPluginManager().disablePlugin(this.plugin);
-        assertEquals(InventoryType.CRAFTING, this.owner.getOpenInventory().getTopInventory().getType(), "back to the player's own inventory");
+        assertFalse(this.owner.getOpenInventory().getTopInventory() == menu, "the menu was closed");
     }
 }

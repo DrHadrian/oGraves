@@ -162,7 +162,7 @@ public final class GraveDialogs {
     }
 
     /** Runs a button action; an unexpected error is logged with context and the player gets a short message. */
-    private void runSafely(final Player player, final Runnable action) {
+    void runSafely(final Player player, final Runnable action) {
         try {
             action.run();
         } catch (final RuntimeException e) {

@@ -52,7 +52,7 @@ ograves:
   loot:
     all: "<prefix><success>You got your items back."
     all-other: "<prefix><success>You took everything from <hl><owner></hl>'s grave."
-    partly: "<prefix><warn>Your inventory is full: <hl><count></hl> items stay in the grave.</warn> Make room and right-click it again."
+    partly: "<prefix>You got part of your items back. Your inventory is full, so <hl><count></hl> items stay in the grave."
     inventory-full: "<prefix><error>You don't have enough inventory space."
 
   # The item menu (sneak + right-click)

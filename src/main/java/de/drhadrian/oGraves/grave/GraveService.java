@@ -708,7 +708,7 @@ public final class GraveService {
             this.notifyOwner(grave, locale -> Msg.of("ograves.notify.looted",
                 Argument.string("player", looter.getName()),
                 Argument.component("count", this.texts.number(count, locale)),
-                Argument.component("location", this.texts.location(grave))), true, Sounds.WARN);
+                Argument.component("location", this.texts.location(grave))), true, null);
         }
         if (this.config.lootParticles() && grave.placed()) {
             final Location head = grave.head().center();
@@ -919,7 +919,7 @@ public final class GraveService {
         }
         if (this.config.notifyRestored() && !grave.owner().equals(receiver.getUniqueId())) {
             this.notifyOwner(grave, locale -> Msg.of("ograves.notify.restored",
-                Argument.component("location", this.texts.location(grave)), Argument.string("player", receiver.getName())), true, Sounds.RECEIVE);
+                Argument.component("location", this.texts.location(grave)), Argument.string("player", receiver.getName())), true, null);
         }
         this.logger.info(actor.getName() + " restored grave " + grave.id() + " of " + grave.ownerName() + " to " + receiver.getName()
             + " (" + GraveItems.count(grave.items()) + " item(s), " + xp + " xp" + (dropped > 0 ? ", " + dropped + " dropped at their feet" : "") + ").");

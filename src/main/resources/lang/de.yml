@@ -52,7 +52,7 @@ ograves:
   loot:
     all: "<prefix><success>Du hast deine Items zurück."
     all-other: "<prefix><success>Du hast alles aus dem Grab von <hl><owner></hl> genommen."
-    partly: "<prefix><warn>Dein Inventar ist voll: <hl><count></hl> Items bleiben im Grab.</warn> Mach Platz und klick es noch einmal an."
+    partly: "<prefix>Du hast einen Teil deiner Items zurück. Dein Inventar ist voll, deshalb bleiben <hl><count></hl> Items im Grab."
     inventory-full: "<prefix><error>Du hast nicht genug Platz im Inventar."
 
   # Das Item-Menü (Schleichen + Rechtsklick)

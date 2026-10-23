@@ -238,7 +238,7 @@ class GraveLifecycleTest extends PluginTestBase {
         }
         messages(this.owner);
         this.service().quickLoot(this.owner, grave);
-        assertTrue(anyContains(messages(this.owner), "Your inventory is full: 65 items stay in the grave"));
+        assertTrue(anyContains(messages(this.owner), "Your inventory is full, so 65 items stay in the grave"));
         assertEquals(2, grave.items().size(), "sword and cobblestone stay; helmet and shield went to their free slots");
         assertNotNull(this.service().registry().byId(grave.id()));
         assertEquals(Material.PLAYER_HEAD, this.block(0, 6, 0).getType());

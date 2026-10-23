@@ -391,7 +391,7 @@ public final class GraveCommand {
     }
 
     private int listOf(final CommandSender sender, final KnownPlayer owner, final int page) {
-        this.printGraves(sender, Msg.of("ograves.list.header-of", Argument.string("owner", owner.name())),
+        this.printGraves(sender, Component.translatable("ograves.list.header-of", Argument.string("owner", owner.name())),
             this.service.gravesOf(owner.id()), page, null);
         return Command.SINGLE_SUCCESS;
     }
@@ -399,7 +399,7 @@ public final class GraveCommand {
     private int expiredList(final CommandSender sender, final int page) {
         final List<Grave> expired = this.service.registry().all().stream().filter(g -> !g.isActive())
             .sorted(Comparator.comparingLong((Grave g) -> g.expiresAt()).reversed()).toList();
-        this.printGraves(sender, Msg.of("ograves.list.header-expired"), expired, page, null);
+        this.printGraves(sender, Component.translatable("ograves.list.header-expired"), expired, page, null);
         return Command.SINGLE_SUCCESS;
     }
 
@@ -416,7 +416,7 @@ public final class GraveCommand {
             final Location at = g.base().center();
             return at == null ? Double.MAX_VALUE : at.distanceSquared(here);
         }));
-        this.printGraves(player, Msg.of("ograves.list.header-near", Argument.component("radius", this.number(radius, player))), found, 1, here);
+        this.printGraves(player, Component.translatable("ograves.list.header-near", Argument.component("radius", this.number(radius, player))), found, 1, here);
         return Command.SINGLE_SUCCESS;
     }
 

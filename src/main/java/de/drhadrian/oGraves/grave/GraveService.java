@@ -28,12 +28,15 @@ import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.BlockState;
+import org.bukkit.block.BlockType;
 import org.bukkit.block.Skull;
 import org.bukkit.block.TileState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Levelled;
 import org.bukkit.block.data.Rotatable;
 import org.bukkit.block.data.Waterlogged;
+import org.bukkit.block.data.type.Slab;
+import org.bukkit.block.data.type.Wall;
 import org.bukkit.command.CommandSender;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Player;
@@ -251,7 +254,7 @@ public final class GraveService {
         if (this.originalsBack(grave)) {
             // Something (e.g. a CoreProtect rollback) put the original blocks back: build the tombstone again.
             this.registry.unindex(grave);
-            this.placeBlocks(grave, Bukkit.createBlockData(grave.placedBase()), null, 0f);
+            this.placeBlocks(grave, this.placedBaseData(grave), null, 0f);
             this.registry.index(grave);
             this.broken.remove(grave.id());
             this.displays.show(grave);
@@ -267,16 +270,53 @@ public final class GraveService {
 
     private boolean tombstoneIntact(final Grave grave) {
         final Block base = grave.base().block();
-        if (base == null) {
-            return false;
-        }
-        final Material material;
+        return base != null && isBlock(base, grave.placedBase()) && base.getRelative(BlockFace.UP).getType() == Material.PLAYER_HEAD;
+    }
+
+    /** The block key of stored block data: {@code minecraft:stone_brick_wall[up=true]} is {@code minecraft:stone_brick_wall}. */
+    static @Nullable NamespacedKey blockKey(final String blockData) {
+        final int bracket = blockData.indexOf('[');
+        return NamespacedKey.fromString((bracket < 0 ? blockData : blockData.substring(0, bracket)).trim().toLowerCase(Locale.ROOT));
+    }
+
+    /** True if the block is of the type the stored block data names (its state may differ). */
+    private static boolean isBlock(final Block block, final String blockData) {
+        final NamespacedKey key = blockKey(blockData);
+        return key != null && block.getType().getKey().equals(key);
+    }
+
+    /**
+     * Reads stored block data. If a property can't be read (it changed between game versions), the
+     * block type's default state is used, so the block itself still comes back; null if even the
+     * type is unknown.
+     */
+    private @Nullable BlockData parse(final String blockData) {
         try {
-            material = Bukkit.createBlockData(grave.placedBase()).getMaterial();
+            return Bukkit.createBlockData(blockData);
         } catch (final IllegalArgumentException e) {
-            return false;
+            final NamespacedKey key = blockKey(blockData);
+            final BlockType type = key == null ? null : PluginConfig.blockType(key.asString());
+            if (type == null) {
+                return null;
+            }
+            this.logger.warn("Could not read all properties of '" + blockData + "', using the default state of " + key + ".");
+            return type.createBlockData();
         }
-        return base.getType() == material && base.getRelative(BlockFace.UP).getType() == Material.PLAYER_HEAD;
+    }
+
+    /** The base block this grave placed: an upper slab or a wall post, as when it was created. */
+    private BlockData placedBaseData(final Grave grave) {
+        final BlockData data = this.parse(grave.placedBase());
+        if (data == null) {
+            return this.config.baseBlockData();
+        }
+        if (data instanceof final Slab slab && grave.style() == TombstoneStyle.SLAB) {
+            slab.setType(Slab.Type.TOP);
+        }
+        if (data instanceof final Wall wall) {
+            wall.setUp(true);
+        }
+        return data;
     }
 
     private boolean originalsBack(final Grave grave) {
@@ -414,6 +454,7 @@ public final class GraveService {
         if (headData instanceof final Rotatable rotatable) {
             rotatable.setRotation(rotation(yaw));
         }
+        head.setType(Material.PLAYER_HEAD, false); // creates the head's block entity
         head.setBlockData(headData, false);
         final BlockState state = head.getState();
         if (state instanceof final Skull skull) {
@@ -462,13 +503,7 @@ public final class GraveService {
         } else {
             this.logger.warn("The head of grave " + grave.id() + " at " + grave.head() + " was already gone; left as is.");
         }
-        Material baseMaterial = null;
-        try {
-            baseMaterial = Bukkit.createBlockData(grave.placedBase()).getMaterial();
-        } catch (final IllegalArgumentException ignored) {
-            // unknown block (removed from the game?): leave the base as it is
-        }
-        if (baseMaterial != null && base.getType() == baseMaterial) {
+        if (isBlock(base, grave.placedBase())) {
             this.restoreBlock(base, grave.originalBase());
         } else {
             this.logger.warn("The base block of grave " + grave.id() + " at " + grave.base() + " was already changed; left as is.");
@@ -481,11 +516,9 @@ public final class GraveService {
     }
 
     private void restoreBlock(final Block block, final String original) {
-        BlockData data;
-        try {
-            data = Bukkit.createBlockData(original);
-        } catch (final IllegalArgumentException e) {
-            this.logger.warn("Could not read the original block '" + original + "' at " + BlockPos.of(block) + ", using air.");
+        BlockData data = this.parse(original);
+        if (data == null) {
+            this.logger.warn("The original block '" + original + "' at " + BlockPos.of(block) + " no longer exists in the game, using air.");
             data = Material.AIR.createBlockData();
         }
         this.coreProtect.removed(block.getLocation(), block.getBlockData());

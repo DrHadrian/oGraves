@@ -119,11 +119,15 @@ public final class GraveListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onMenuClick(final InventoryClickEvent event) {
         final Inventory top = event.getView().getTopInventory();
-        if (!(top.getHolder(false) instanceof final GraveMenus.Menu menu)) {
+        if (!(event.getWhoClicked() instanceof final Player player)) {
+            return;
+        }
+        final GraveMenus.Menu menu = this.menus.showing(player, top);
+        if (menu == null) {
             return;
         }
         event.setCancelled(true);
-        if (!(event.getWhoClicked() instanceof final Player player) || event.getClickedInventory() != top) {
+        if (event.getClickedInventory() != top) {
             return; // clicks in the player's own inventory (shift-click, collect, ...) do nothing
         }
         final int slot = event.getSlot();
@@ -150,15 +154,18 @@ public final class GraveListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onMenuDrag(final InventoryDragEvent event) {
-        if (event.getView().getTopInventory().getHolder(false) instanceof GraveMenus.Menu) {
+        if (event.getWhoClicked() instanceof final Player player && this.menus.showing(player, event.getView().getTopInventory()) != null) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onMenuClose(final InventoryCloseEvent event) {
-        if (event.getInventory().getHolder(false) instanceof final GraveMenus.Menu menu) {
-            this.menus.closed(event.getPlayer().getUniqueId(), menu);
+        if (event.getPlayer() instanceof final Player player) {
+            final GraveMenus.Menu menu = this.menus.showing(player, event.getInventory());
+            if (menu != null) {
+                this.menus.closed(player.getUniqueId(), menu);
+            }
         }
     }
 

@@ -138,10 +138,20 @@ public final class GraveMenus {
         return this.open.get(viewer.getUniqueId());
     }
 
+    /**
+     * The menu shown in this inventory, if it's one of ours for this viewer. Compared by identity
+     * with the inventory our {@link Menu} holder created, which is cheaper than asking an inventory
+     * for its holder (that copies the block state of every chest a player clicks in).
+     */
+    public @Nullable Menu showing(final Player viewer, final Inventory top) {
+        final Menu menu = this.open.get(viewer.getUniqueId());
+        return menu != null && menu.inventory == top ? menu : null;
+    }
+
     /** Closes the viewer's menu if one of ours is open. */
     public void closeFor(final Player viewer) {
         final Menu menu = this.open.remove(viewer.getUniqueId());
-        if (menu != null && viewer.getOpenInventory().getTopInventory().getHolder(false) == menu) {
+        if (menu != null && viewer.getOpenInventory().getTopInventory() == menu.inventory) {
             viewer.closeInventory();
         }
     }

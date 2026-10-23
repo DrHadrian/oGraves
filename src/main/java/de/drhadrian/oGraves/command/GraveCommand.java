@@ -102,7 +102,7 @@ public final class GraveCommand {
                 .then(this.grave()
                     .executes(this.safe(ctx -> this.restore(ctx.getSource().getSender(), graveOf(ctx), null)))
                     .then(Commands.argument("player", ArgumentTypes.player())
-                        .executes(this.safe(ctx -> this.restore(ctx.getSource().getSender(), graveOf(ctx), receiverOf(ctx)))))))
+                        .executes(this.safe(this::restoreToPlayer)))))
             .then(Commands.literal("extend").requires(has(Permissions.EXTEND))
                 .then(this.grave()
                     .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 10_080))
@@ -209,9 +209,13 @@ public final class GraveCommand {
         return ctx.getArgument("grave", Grave.class);
     }
 
-    private static Player receiverOf(final CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    /** {@code restore <grave> <player>}: the selector resolves to one player (the server reports a selector that finds none). */
+    private int restoreToPlayer(final CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         final List<Player> players = ctx.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(ctx.getSource());
-        return players.getFirst(); // the single-player argument always resolves to exactly one player
+        if (players.isEmpty()) {
+            return 0;
+        }
+        return this.restore(ctx.getSource().getSender(), graveOf(ctx), players.getFirst());
     }
 
     /** Runs {@code action} on the grave the executing player looks at. */

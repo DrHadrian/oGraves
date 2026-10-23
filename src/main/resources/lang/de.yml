@@ -63,6 +63,10 @@ ograves:
   display:
     text: "<hl><owner></hl><newline><muted>noch <time>"
 
+  # Wird auf den Grabstein (Stil headstone) graviert, wenn der Name des Besitzers zu lang ist (mehr als 10 Zeichen)
+  tombstone:
+    engraving: "RIP"
+
   # Ein Grab teilen
   trust:
     added: "<prefix><success><hl><player></hl> darf jetzt dein Grab bei <hl><location></hl> plündern."

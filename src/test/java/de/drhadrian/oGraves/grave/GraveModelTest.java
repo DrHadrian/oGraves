@@ -129,4 +129,14 @@ class GraveModelTest extends PluginTestBase {
         assertEquals(BlockFace.SOUTH, GraveService.rotation(359f));
         assertEquals(BlockFace.SOUTH_SOUTH_WEST, GraveService.rotation(22.5f));
     }
+
+    @Test
+    void theHeadstoneTurnsWithTheHead() {
+        for (int step = 0; step < 16; step++) {
+            final float yaw = step * 22.5f;
+            assertEquals(yaw, GraveService.yaw(GraveService.rotation(yaw)), "step " + step);
+        }
+        assertEquals(90f, GraveService.yaw(BlockFace.WEST));
+        assertEquals(0f, GraveService.yaw(BlockFace.UP), "not a head rotation");
+    }
 }

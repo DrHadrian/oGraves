@@ -2,13 +2,22 @@ package de.drhadrian.oGraves.display;
 
 import de.drhadrian.oGraves.config.PluginConfig;
 import de.drhadrian.oGraves.grave.Grave;
+import de.drhadrian.oGraves.grave.GraveService;
+import de.drhadrian.oGraves.grave.TombstoneStyle;
 import de.drhadrian.oGraves.text.Msg;
 import de.drhadrian.oGraves.text.Texts;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.translation.Argument;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.block.data.BlockData;
+import org.bukkit.block.data.Rotatable;
+import org.bukkit.entity.BlockDisplay;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.TextDisplay;
@@ -19,31 +28,48 @@ import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * The floating text above every grave in a loaded chunk: the owner's name and the time left.
+ * What a grave shows with entities: the floating text above it (owner's name and time left) and,
+ * for the {@code headstone} style, the stone model made of block displays (see {@link HeadstoneModel}).
  * <p>
- * The text entities are non-persistent: they are never written to disk, so a crash or a removed
- * plugin can't leave orphans behind. They are spawned when a chunk loads and removed when it
- * unloads. The text is translatable, so every player reads it in their own language.
+ * All entities are non-persistent: they are never written to disk, so a crash or a removed plugin
+ * can't leave orphans behind. They are spawned when a chunk loads and removed when it unloads. The
+ * text is translatable, so every player reads it in their own language.
  */
 // Not final: tests replace the entity spawning, which MockBukkit can't simulate.
 public class DisplayManager {
 
     /** Above the head (which ends half a block above its block's bottom). */
     private static final double TEXT_Y = 1.75;
+    /** The stone is seen from as far as a block would be (1.0 = 64 blocks). */
+    private static final float MODEL_VIEW_RANGE = 1.5f;
 
     private final Texts texts;
     private final NamespacedKey graveKey;
     private final Map<UUID, Shown> shown = new HashMap<>();
     private PluginConfig config;
 
-    private record Shown(TextDisplay entity, Component text) {
+    /** What is shown for one grave; the text is null when floating text is off, the model empty for other styles. */
+    private record Shown(@Nullable TextDisplay text, @Nullable Component content, List<Display> model) {
+
+        void remove() {
+            if (this.text != null) {
+                this.text.remove();
+            }
+            this.model.forEach(Entity::remove);
+        }
+
+        boolean owns(final Entity entity) {
+            return this.text == entity || this.model.stream().anyMatch(part -> part == entity);
+        }
     }
 
     public DisplayManager(final Plugin plugin, final Texts texts, final PluginConfig config) {
@@ -56,9 +82,9 @@ public class DisplayManager {
         this.config = newConfig;
     }
 
-    /** Spawns or refreshes the text of a grave whose tombstone is in a loaded chunk. */
+    /** Spawns or refreshes what a grave whose tombstone is in a loaded chunk shows. */
     public void show(final Grave grave) {
-        if (!this.config.showText() || !grave.placed() || !grave.isActive() || !grave.base().isLoaded()) {
+        if (!grave.placed() || !grave.isActive() || !grave.base().isLoaded()) {
             this.hide(grave.id());
             return;
         }
@@ -66,31 +92,58 @@ public class DisplayManager {
         if (base == null) {
             return;
         }
-        final Component text = this.text(grave);
         final Shown current = this.shown.get(grave.id());
-        if (current != null && current.entity().isValid()) {
-            if (!Objects.equals(current.text(), text)) {
-                current.entity().text(text);
-                this.shown.put(grave.id(), new Shown(current.entity(), text));
+
+        List<Display> model = current == null ? List.of() : current.model();
+        if (grave.style() == TombstoneStyle.HEADSTONE) {
+            if (model.isEmpty() || !model.stream().allMatch(Entity::isValid)) {
+                model.forEach(Entity::remove);
+                model = this.spawnModel(grave, base);
             }
-            return;
+        } else if (!model.isEmpty()) {
+            model.forEach(Entity::remove);
+            model = List.of();
         }
-        if (current != null) {
-            current.entity().remove();
+
+        TextDisplay text = current == null ? null : current.text();
+        Component content = current == null ? null : current.content();
+        if (this.config.showText()) {
+            final Component wanted = this.text(grave);
+            if (text != null && text.isValid()) {
+                if (!Objects.equals(content, wanted)) {
+                    text.text(wanted);
+                    content = wanted;
+                }
+            } else {
+                if (text != null) {
+                    text.remove();
+                }
+                text = this.spawn(grave.id(), base.clone().add(0, TEXT_Y, 0), wanted);
+                content = wanted;
+            }
+        } else if (text != null) {
+            text.remove();
+            text = null;
+            content = null;
         }
-        this.shown.put(grave.id(), new Shown(this.spawn(grave.id(), base.add(0, TEXT_Y, 0), text), text));
+
+        if (text == null && model.isEmpty()) {
+            this.shown.remove(grave.id());
+        } else {
+            this.shown.put(grave.id(), new Shown(text, content, model));
+        }
     }
 
     public void hide(final UUID graveId) {
         final Shown current = this.shown.remove(graveId);
         if (current != null) {
-            current.entity().remove();
+            current.remove();
         }
     }
 
     public void hideAll() {
         for (final Shown current : this.shown.values()) {
-            current.entity().remove();
+            current.remove();
         }
         this.shown.clear();
     }
@@ -105,8 +158,7 @@ public class DisplayManager {
         if (raw == null) {
             return;
         }
-        final Shown tracked = this.shown.values().stream().filter(s -> s.entity() == entity).findFirst().orElse(null);
-        if (tracked == null) {
+        if (this.shown.values().stream().noneMatch(s -> s.owns(entity))) {
             entity.remove();
         }
     }
@@ -122,11 +174,7 @@ public class DisplayManager {
         final World world = at.getWorld();
         final float viewRange = this.config.viewRange();
         return world.spawn(at, TextDisplay.class, e -> {
-            e.setPersistent(false);
-            e.setInvulnerable(true);
-            e.setSilent(true);
-            e.getPersistentDataContainer().set(this.graveKey, PersistentDataType.STRING, graveId.toString());
-            e.setViewRange(viewRange);
+            this.prepare(e, graveId, viewRange);
             e.setBillboard(Display.Billboard.CENTER);
             e.setAlignment(TextDisplay.TextAlignment.CENTER);
             e.setLineWidth(200);
@@ -135,6 +183,60 @@ public class DisplayManager {
             e.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(), new Vector3f(0.6f), new AxisAngle4f()));
             e.text(text);
         });
+    }
+
+    /**
+     * Builds the headstone around the barrier block, turned the same way as the head on top of it.
+     * Every part stands on the block's centre with the head's yaw, so the parts turn together.
+     */
+    protected List<Display> spawnModel(final Grave grave, final Location base) {
+        final World world = base.getWorld();
+        final Block head = base.getBlock().getRelative(BlockFace.UP);
+        final float yaw = head.getBlockData() instanceof final Rotatable rotatable ? GraveService.yaw(rotatable.getRotation()) : 0f;
+        final Location at = new Location(world, base.getX(), base.getBlockY(), base.getZ(), yaw, 0f);
+        final List<Display> parts = new ArrayList<>();
+        try {
+            for (final HeadstoneModel.Part part : HeadstoneModel.PARTS) {
+                final BlockData data = Bukkit.createBlockData(part.block());
+                parts.add(world.spawn(at, BlockDisplay.class, e -> {
+                    this.prepare(e, grave.id(), MODEL_VIEW_RANGE);
+                    e.setBlock(data);
+                    e.setTransformation(new Transformation(
+                        new Vector3f(part.x() / 16f, part.y() / 16f, part.z() / 16f), new AxisAngle4f(),
+                        new Vector3f(part.width() / 16f, part.height() / 16f, part.depth() / 16f), new AxisAngle4f()));
+                }));
+            }
+            final float scale = HeadstoneModel.textScale(HeadstoneModel.engravingLength(grave.ownerName()));
+            parts.add(world.spawn(at, TextDisplay.class, e -> {
+                this.prepare(e, grave.id(), MODEL_VIEW_RANGE);
+                e.setBillboard(Display.Billboard.FIXED);
+                e.setAlignment(TextDisplay.TextAlignment.CENTER);
+                e.setLineWidth(200);
+                e.setShadowed(false);
+                e.setSeeThrough(false);
+                e.setDefaultBackground(false);
+                e.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+                // Just in front of the stone's face, so it reads like letters cut into it.
+                e.setTransformation(new Transformation(
+                    new Vector3f(0, HeadstoneModel.textBottom(scale), HeadstoneModel.FRONT / 16f + 0.004f), new AxisAngle4f(),
+                    new Vector3f(scale), new AxisAngle4f()));
+                e.text(HeadstoneModel.engraving(grave.ownerName()));
+            }));
+        } catch (final RuntimeException e) {
+            parts.forEach(Entity::remove); // all or nothing; the next tick tries again
+            throw e;
+        }
+        return List.copyOf(parts);
+    }
+
+    /** Settings every entity of ours gets: not saved, can't be hurt, tagged with the grave. */
+    private void prepare(final Display display, final UUID graveId, final float viewRange) {
+        display.setPersistent(false);
+        display.setInvulnerable(true);
+        display.setSilent(true);
+        display.getPersistentDataContainer().set(this.graveKey, PersistentDataType.STRING, graveId.toString());
+        display.setViewRange(viewRange);
+        display.setShadowRadius(0f);
     }
 
     /** The grave id an entity of ours belongs to, or null. */

@@ -126,7 +126,7 @@ class GraveLifecycleTest extends PluginTestBase {
         assertTrue(grave.items().stream().anyMatch(i -> i.slot() == 39 && i.item().getType() == Material.DIAMOND_HELMET));
         assertTrue(grave.items().stream().anyMatch(i -> i.slot() == 40 && i.item().getType() == Material.SHIELD));
         assertEquals(new BlockPos(this.world.getUID(), 0, 5, 0), grave.base());
-        assertEquals(Material.STONE_BRICK_WALL, this.block(0, 5, 0).getType());
+        assertEquals(Material.BARRIER, this.block(0, 5, 0).getType());
         assertEquals(Material.PLAYER_HEAD, this.block(0, 6, 0).getType());
         assertTrue(this.service().isMarked(this.block(0, 6, 0)), "the head carries the hidden grave tag");
         assertTrue(this.service().isMarked(this.block(0, 5, 0)), "the base is found through the head above it");
@@ -411,6 +411,31 @@ class GraveLifecycleTest extends PluginTestBase {
     }
 
     @Test
+    void theStyleIsKeptPerGrave() {
+        this.fillOwner();
+        this.die(this.owner, 0);
+        final Grave headstone = this.onlyGrave();
+        assertEquals(TombstoneStyle.HEADSTONE, headstone.style());
+
+        this.plugin.getConfig().set("tombstone.style", "wall");
+        this.plugin.saveConfig();
+        this.plugin.reload();
+        assertEquals(Material.BARRIER, this.block(0, 5, 0).getType(), "existing graves keep their style");
+
+        this.owner.teleport(new Location(this.world, 4.5, 5, 0.5));
+        this.fillOwner();
+        this.die(this.owner, 0);
+        final Grave wall = this.service().registry().all().stream().filter(g -> g != headstone).findFirst().orElseThrow();
+        assertEquals(TombstoneStyle.WALL, wall.style());
+        assertEquals(Material.STONE_BRICK_WALL, wall.base().block().getType());
+        assertEquals(Material.PLAYER_HEAD, wall.base().up(1).block().getType());
+
+        this.service().quickLoot(this.owner, headstone);
+        assertEquals(Material.AIR, this.block(0, 5, 0).getType(), "the barrier goes with the grave");
+        assertEquals(Material.AIR, this.block(0, 6, 0).getType());
+    }
+
+    @Test
     void graveSurvivesAReload() {
         this.fillOwner();
         this.die(this.owner, 0);
@@ -429,7 +454,7 @@ class GraveLifecycleTest extends PluginTestBase {
         this.block(0, 6, 0).setType(Material.AIR);
         this.block(0, 5, 0).setType(Material.AIR);
         this.service().onChunkReady(grave);
-        assertEquals(Material.STONE_BRICK_WALL, this.block(0, 5, 0).getType());
+        assertEquals(Material.BARRIER, this.block(0, 5, 0).getType());
         assertEquals(Material.PLAYER_HEAD, this.block(0, 6, 0).getType());
         assertTrue(this.service().brokenGraves().isEmpty());
 

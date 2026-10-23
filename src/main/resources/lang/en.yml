@@ -63,6 +63,10 @@ ograves:
   display:
     text: "<hl><owner></hl><newline><muted><time> left"
 
+  # Engraved on the headstone style when the owner's name is too long (more than 10 characters)
+  tombstone:
+    engraving: "RIP"
+
   # Sharing a grave
   trust:
     added: "<prefix><success><hl><player></hl> can now loot your grave at <hl><location></hl>."

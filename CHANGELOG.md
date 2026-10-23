@@ -3,6 +3,20 @@
 All notable changes to oGraves. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-10-23
+
+Supported: Paper 26.3, Java 25.
+
+### Added
+- New tombstone style `headstone`: a carved, mossy headstone with the owner's name engraved (names
+  longer than 10 characters get *RIP*, lang key `ograves.tombstone.engraving`) and the player head
+  on top. Built from display entities around an invisible barrier block, so it needs no resource pack
+  and is solid, clickable and protected like the other styles.
+
+### Changed
+- `headstone` is the default style for new installs. Existing configs keep their `tombstone.style`,
+  and every grave keeps the style it was created with.
+
 ## [1.0.0] - 2026-10-23
 
 Supported: Paper 26.3, Java 25.

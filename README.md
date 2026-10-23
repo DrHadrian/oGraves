@@ -2,13 +2,13 @@
 
 Graves for a vanilla-feeling Paper server: when a player dies, their items and experience go into a tombstone where they fell, instead of scattering on the ground.
 
-The tombstone is a real block (a wall post or a slab) with the player's own head on top. Right-click it to get everything back into the slots it came from, or sneak + right-click to pick single items. Owners can share a grave with friends; after a while it expires and the items are kept safe for the staff.
+The tombstone is a carved, mossy headstone with the player's name on it and their own head on top (or, if you prefer, a simple wall post or slab). Right-click it to get everything back into the slots it came from, or sneak + right-click to pick single items. Owners can share a grave with friends; after a while it expires and the items are kept safe for the staff.
 
 **Contents:** [Overview](#overview) · [Installation](#installation) · [How it works](#how-it-works) · [Commands](#commands) · [Permissions](#permissions) · [Configuration](#configuration) · [Storage](#storage) · [Messages & languages](#messages--languages) · [Status & troubleshooting](#status--troubleshooting) · [Upgrading](#upgrading) · [For developers](#for-developers)
 
 ## Overview
 
-- **A tombstone where you died**: a stone brick wall (or slab) with your head on top and a floating text with your name and the time left. No resource pack needed.
+- **A tombstone where you died**: a carved headstone with your name and your head on top (or a stone brick wall or slab), and a floating text with your name and the time left. No resource pack needed.
 - **Everything back in its place**: one right-click puts every item back into the slot it came from, armor and off hand included, and gives back your experience. What doesn't fit stays in the grave.
 - **Pick single items**: sneak + right-click opens a chest menu with the grave's items.
 - **Share a grave**: `/grave trust` lets a friend loot one of your graves (with a player picker dialog).
@@ -45,7 +45,13 @@ On every start the console shows `oGraves 1.0.0 enabled.` and a one-line summary
 
 When a player with `ograves.command.loot` dies, everything that would drop goes into a grave instead: their items (with the slot each one was in) and the experience vanilla would drop (7 per level, at most 100). Items with Curse of Vanishing are destroyed as in vanilla; items other plugins add to the drops go into the grave too.
 
-The tombstone appears exactly where the player died: a **wall post with the head on top** (`tombstone.style: wall`) or an **upper slab with the head resting on it** (`slab`). The head shows the player's skin and faces the way they were looking. A floating text above it shows the owner's name and the time left.
+The tombstone appears exactly where the player died. There are three styles (`tombstone.style`):
+
+- **`headstone`** (default): a mossy stone on a plinth with a rounded top and the head resting on it. The owner's name is engraved on the front; names longer than 10 characters would be too small to read, so those stones say *RIP* (lang key `ograves.tombstone.engraving`). The stone is made of display entities around an invisible barrier block, so it is solid and clickable like a real block, and it turns with the head.
+- **`wall`**: a wall post with the head on top.
+- **`slab`**: an upper slab with the head resting flush on it.
+
+Each grave keeps the style it was created with, so changing the setting only affects new graves. The head shows the player's skin and faces the way they were looking. A floating text above it shows the owner's name and the time left.
 
 The player gets a message on the death screen: `Graves » Your items are in a grave at 120, 64, -30 in Overworld. It lasts 3h.`
 
@@ -209,7 +215,7 @@ lp group admin permission set ograves.* true
 | `storage.mysql.ssl` | true/false | `false` | – | Encrypt the connection (needs SSL on the database server) |
 | `storage.mysql.allow-public-key-retrieval` | true/false | `true` | – | Lets MySQL 8.4+ log in without SSL. Only safe on the same machine or a trusted network. MariaDB doesn't need it |
 | `storage.mysql.properties` | map | `{}` | driver options | Extra MySQL driver options, e.g. `characterEncoding: utf8`. They win over the two switches above |
-| `tombstone.style` | text | `wall` | `wall`, `slab` | `wall`: a wall post with the head on top (2 blocks tall). `slab`: an upper slab with the head resting flush on it (the slab floats half a block above the ground, because a head can't sit directly on a lower slab). Only affects new graves |
+| `tombstone.style` | text | `headstone` | `headstone`, `wall`, `slab` | `headstone`: a carved, mossy headstone with the owner's name and the head on top (2 blocks tall), built from display entities around an invisible barrier block. `wall`: a wall post with the head on top (2 blocks tall). `slab`: an upper slab with the head resting flush on it (the slab floats half a block above the ground, because a head can't sit directly on a lower slab). Only affects new graves |
 | `tombstone.wall-block` | block | `stone_brick_wall` | any wall | The wall of the `wall` style, e.g. `cobblestone_wall`, `deepslate_brick_wall` |
 | `tombstone.slab-block` | block | `stone_brick_slab` | any slab | The slab of the `slab` style, e.g. `deepslate_tile_slab` |
 | `tombstone.search-radius` | number | `3` | 0–8 | If the death spot can't be used, look this many blocks around it for a free spot. `0`: only the death spot |
@@ -344,6 +350,7 @@ Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessa
 | `ograves.loot.inventory-full` | – |
 | `ograves.menu.title` | `<owner>` |
 | `ograves.display.text` | `<owner>`, `<time>` |
+| `ograves.tombstone.engraving` | – (engraved on the `headstone` style when the owner's name is longer than 10 characters) |
 | `ograves.trust.added` | `<player>`, `<location>` |
 | `ograves.trust.removed` | `<player>`, `<location>` |
 | `ograves.trust.received` | `<owner>`, `<location>` |
@@ -569,10 +576,11 @@ Graves » Status
 | "There was no room for a grave here" | Every spot within `tombstone.search-radius` was blocked (containers, other graves, bedrock, …). The items dropped |
 | "Graves are unavailable right now" | The storage is locked or a migration runs; see `/grave status` |
 | The floating text is missing | `display.text` is off, or the chunk just loaded; it appears within a second |
+| A `headstone` grave shows only the head on an invisible block | The chunk just loaded (the stone appears within a second), or the client is too far away (the stone is visible up to about 96 blocks) |
 | A player's head shows the default skin | The skin is filled in by the client; it can take a moment, or the player changed their skin |
 | A trusted player can't loot | They need `ograves.command.loot` too, and the grave must not be expired |
 
-**Removing the plugin**: tombstones are normal blocks. Without oGraves they are no longer protected and the items in the database are no longer reachable. Restore or empty all graves first (`/grave list expired`, `/grave restore`).
+**Removing the plugin**: tombstones are normal blocks. Without oGraves they are no longer protected and the items in the database are no longer reachable; `headstone` graves leave a bare barrier block with the head on it (the stone itself is never saved, so it disappears with the plugin). Restore or empty all graves first (`/grave list expired`, `/grave restore`).
 
 ## Upgrading
 
@@ -613,6 +621,7 @@ de.drhadrian.oGraves
 - **Everything happens on the main thread.** Looting plans the result on copies of the player's inventory (`LootPlanner`), then writes the changed slots and the grave in the same tick. The item menu re-checks the clicked stack against the grave at the moment of the click, so stale menus can't duplicate anything.
 - **Creating a grave** clears the death drops only after the tombstone is built and the grave is registered; if anything fails before that, the grave is undone and the items drop normally.
 - **Tombstones** replace two blocks whose block data is stored and put back when the grave goes away (now, or when the chunk loads). Blocks are only put back if the tombstone is still there, so nothing someone else placed is ever overwritten. The head carries a hidden `ograves:grave` tag for the locked-storage protection.
+- **Display entities** (`DisplayManager`): the floating text and the `headstone` model (block displays described by `HeadstoneModel`, plus a text display for the engraving) are non-persistent and tagged with `ograves:grave_id`. They are spawned when a grave's chunk is loaded and removed when it unloads, on reload and on disable; any tagged entity that comes back from disk is removed as a leftover.
 - **Expiry** runs every second: graves past their time expire, owners in the warning window are warned once (`warned` is stored), and the countdown text is refreshed.
 - **Items** are stored with Paper's serialization (with data version) together with their slot, so they upgrade with Minecraft.
 
@@ -622,7 +631,7 @@ SQL schema version 1 (stored in `<prefix>meta`, `schema_version`); YAML format v
 
 | Table / file | Content |
 |---|---|
-| `graves` / `graves.yml` | `id`, `owner`, `owner_name`, `world`, `world_name`, `x`, `y`, `z` (the base block; the head is above), `style` (`wall`/`slab`), `placed_base`, `original_base`, `original_head` (block data), `contents` (items with slots), `xp`, `created_at`, `expires_at`, `state` (`active`/`expired`), `placed` (tombstone in the world), `warned`, `trusted` (`uuid=name;…`) |
+| `graves` / `graves.yml` | `id`, `owner`, `owner_name`, `world`, `world_name`, `x`, `y`, `z` (the base block; the head is above), `style` (`headstone`/`wall`/`slab`), `placed_base`, `original_base`, `original_head` (block data), `contents` (items with slots), `xp`, `created_at`, `expires_at`, `state` (`active`/`expired`), `placed` (tombstone in the world), `warned`, `trusted` (`uuid=name;…`) |
 | `loot_log` / `loot/<yyyy-MM>.yml` | every loot: `grave_id`, `time`, `looter`, `looter_name`, `owner`, `owner_name`, `kind` (`owner`, `trusted`, `staff`, `restore`), `items`, `item_count`, `xp`, `world`, `x`, `y`, `z` |
 | `notifications` / `notifications.yml` | messages waiting for offline owners: `player`, `message` (MiniMessage, server language), `created_at` |
 

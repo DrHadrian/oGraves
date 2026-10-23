@@ -51,11 +51,13 @@ storage:
 # Containers, shops, other graves, beds, doors, tall plants and blocks like bedrock or portals are
 # never replaced: the tombstone moves next to them instead.
 tombstone:
-  # wall: a wall post with the head on top (2 blocks tall)
-  # slab: an upper slab with the head resting flush on it (the slab floats half a block above the ground)
+  # headstone: a carved, mossy headstone with the owner's name and the head on top (2 blocks tall).
+  #            Built from display entities around an invisible barrier block.
+  # wall:      a wall post with the head on top (2 blocks tall)
+  # slab:      an upper slab with the head resting flush on it (the slab floats half a block above the ground)
   # Only affects new graves.
-  style: wall
-  # Which wall and slab to use (any wall or slab block, e.g. cobblestone_wall, deepslate_tile_slab).
+  style: headstone
+  # Which wall and slab the wall and slab styles use (any wall or slab block, e.g. cobblestone_wall, deepslate_tile_slab).
   wall-block: stone_brick_wall
   slab-block: stone_brick_slab
   # If the death spot can't be used, look this many blocks around it for a free spot. 0-8.

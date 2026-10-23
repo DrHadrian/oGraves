@@ -65,8 +65,11 @@ public record PluginConfig(
         problems = List.copyOf(problems);
     }
 
-    /** The base block for new graves, ready to place (a top slab for the slab style). */
+    /** The base block for new graves, ready to place (a barrier for the headstone, a top slab for the slab style). */
     public BlockData baseBlockData() {
+        if (this.style == TombstoneStyle.HEADSTONE) {
+            return BlockType.BARRIER.createBlockData();
+        }
         if (this.style == TombstoneStyle.SLAB) {
             final BlockData data = this.slabBlock.createBlockData();
             if (data instanceof final Slab slab) {
@@ -101,11 +104,11 @@ public record PluginConfig(
             prefixName = "Graves";
         }
 
-        final String rawStyle = r.string("tombstone.style", "wall");
+        final String rawStyle = r.string("tombstone.style", "headstone");
         TombstoneStyle style = TombstoneStyle.fromId(rawStyle);
         if (style == null) {
-            r.problem("tombstone.style", rawStyle, "wall or slab", "wall");
-            style = TombstoneStyle.WALL;
+            r.problem("tombstone.style", rawStyle, "headstone, wall or slab", "headstone");
+            style = TombstoneStyle.HEADSTONE;
         }
         final BlockType wall = block(r, "tombstone.wall-block", "stone_brick_wall", Wall.class, "a wall block, like stone_brick_wall");
         final BlockType slab = block(r, "tombstone.slab-block", "stone_brick_slab", Slab.class, "a slab block, like stone_brick_slab");

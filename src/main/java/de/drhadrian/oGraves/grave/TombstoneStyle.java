@@ -8,6 +8,11 @@ import java.util.Locale;
  * How the tombstone is built. The player head always sits on the block above the base.
  */
 public enum TombstoneStyle {
+    /**
+     * A carved headstone made of display entities around an invisible barrier block, with the head
+     * on top (two blocks tall). The barrier makes it solid, clickable and protected like the others.
+     */
+    HEADSTONE("headstone"),
     /** A wall post with the head on top (two blocks tall). */
     WALL("wall"),
     /** A top slab (upper half of the block) with the head resting flush on it. */

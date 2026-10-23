@@ -482,6 +482,12 @@ public final class GraveService {
         return ROTATIONS.get(Math.round(normalized / 22.5f) % 16);
     }
 
+    /** The yaw a head rotation stands for (0 = south, 90 = west); 0 for faces that aren't a head rotation. */
+    public static float yaw(final BlockFace rotation) {
+        final int index = ROTATIONS.indexOf(rotation);
+        return index < 0 ? 0f : index * 22.5f;
+    }
+
     /**
      * Puts the original blocks back and removes the tombstone, if its chunk is loaded. Blocks that
      * are no longer ours (changed by something else) are left alone. Returns true if done.

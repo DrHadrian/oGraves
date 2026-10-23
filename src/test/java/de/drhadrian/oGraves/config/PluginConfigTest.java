@@ -41,7 +41,7 @@ class PluginConfigTest extends PluginTestBase {
         final RecordingLogger log = new RecordingLogger();
         final PluginConfig config = PluginConfig.load(yaml, log.logger());
 
-        assertEquals(TombstoneStyle.WALL, config.style());
+        assertEquals(TombstoneStyle.HEADSTONE, config.style());
         assertEquals("stone_brick_wall", config.wallBlock().getKey().getKey());
         assertEquals("stone_brick_slab", config.slabBlock().getKey().getKey());
         assertEquals(3, config.searchRadius());

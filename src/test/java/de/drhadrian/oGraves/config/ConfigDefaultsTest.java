@@ -5,6 +5,7 @@ import de.drhadrian.oGraves.storage.StorageSettings;
 import de.drhadrian.oGraves.storage.StorageType;
 import de.drhadrian.oGraves.support.PluginTestBase;
 import de.drhadrian.oGraves.support.RecordingLogger;
+import org.bukkit.Material;
 import org.bukkit.block.data.type.Slab;
 import org.bukkit.block.data.type.Wall;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -57,7 +58,7 @@ class ConfigDefaultsTest extends PluginTestBase {
         final PluginConfig config = PluginConfig.load(yaml(), new RecordingLogger().logger());
         assertEquals(Locale.GERMAN, config.defaultLocale());
         assertEquals("Graves", config.prefixName());
-        assertEquals(TombstoneStyle.WALL, config.style());
+        assertEquals(TombstoneStyle.HEADSTONE, config.style());
         assertEquals("stone_brick_wall", config.wallBlock().getKey().getKey());
         assertEquals("stone_brick_slab", config.slabBlock().getKey().getKey());
         assertEquals(180, config.expiryMinutes());
@@ -72,8 +73,11 @@ class ConfigDefaultsTest extends PluginTestBase {
     }
 
     @Test
-    void baseBlocksAreAWallPostAndATopSlab() throws Exception {
+    void baseBlocksAreABarrierAWallPostAndATopSlab() throws Exception {
         final YamlConfiguration yaml = yaml();
+        final PluginConfig headstone = PluginConfig.load(yaml, new RecordingLogger().logger());
+        assertEquals(Material.BARRIER, headstone.baseBlockData().getMaterial(), "the headstone is built around an invisible barrier");
+        yaml.set("tombstone.style", "wall");
         final PluginConfig wall = PluginConfig.load(yaml, new RecordingLogger().logger());
         assertInstanceOf(Wall.class, wall.baseBlockData());
         assertTrue(((Wall) wall.baseBlockData()).isUp());

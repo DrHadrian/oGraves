@@ -1,12 +1,303 @@
 package de.drhadrian.oGraves;
 
+import de.drhadrian.oGraves.command.GraveCommand;
+import de.drhadrian.oGraves.command.Permissions;
+import de.drhadrian.oGraves.command.StorageCommands;
+import de.drhadrian.oGraves.config.ConfigFile;
+import de.drhadrian.oGraves.config.ConfigProblem;
+import de.drhadrian.oGraves.config.PluginConfig;
+import de.drhadrian.oGraves.display.DisplayManager;
+import de.drhadrian.oGraves.grave.CoreProtectHook;
+import de.drhadrian.oGraves.grave.GraveService;
+import de.drhadrian.oGraves.health.ConfigCheck;
+import de.drhadrian.oGraves.health.DependenciesCheck;
+import de.drhadrian.oGraves.health.Diagnostics;
+import de.drhadrian.oGraves.health.GravesCheck;
+import de.drhadrian.oGraves.health.HealthCheckRunner;
+import de.drhadrian.oGraves.health.IntegrationsCheck;
+import de.drhadrian.oGraves.health.IntegrityCheck;
+import de.drhadrian.oGraves.health.LanguagesCheck;
+import de.drhadrian.oGraves.health.StorageCheck;
+import de.drhadrian.oGraves.health.VersionCheck;
+import de.drhadrian.oGraves.listener.GraveListener;
+import de.drhadrian.oGraves.listener.LockedStorageListener;
+import de.drhadrian.oGraves.listener.ProtectionListener;
+import de.drhadrian.oGraves.listener.WorldListener;
+import de.drhadrian.oGraves.storage.StorageManager;
+import de.drhadrian.oGraves.storage.StorageSettings;
+import de.drhadrian.oGraves.storage.StorageType;
+import de.drhadrian.oGraves.text.Format;
+import de.drhadrian.oGraves.text.ItemNames;
+import de.drhadrian.oGraves.text.Lang;
+import de.drhadrian.oGraves.text.Msg;
+import de.drhadrian.oGraves.text.Texts;
+import de.drhadrian.oGraves.ui.GraveDialogs;
+import de.drhadrian.oGraves.ui.Sounds;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
+import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.scheduler.BukkitTask;
+import org.jspecify.annotations.Nullable;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 
 // Not final: MockBukkit subclasses the plugin class in tests.
 public class Main extends JavaPlugin {
 
+    /** Namespace for lang keys, permissions, PDC keys and the translation store. */
+    public static final String NAMESPACE = "ograves";
+    private static final String UNREADABLE_CONFIG = "config.yml can't be read, so the storage settings are unknown";
+
+    private StorageManager storage;
+    private StorageCommands migrations;
+    private Format format;
+    private GraveCommand command;
+    private Texts texts;
+    private Lang translations;
+    private DisplayManager displays;
+    private CoreProtectHook coreProtect;
+    private GraveService service;
+    private GraveDialogs dialogs;
+    private ConfigFile configFile;
+    private List<ConfigProblem> configProblems = List.of();
+    private boolean configReadable = true;
+    private Diagnostics diagnostics;
+    private @Nullable BukkitTask ticker;
+
+    /** config.yml after updating and validating it. */
+    private record Loaded(PluginConfig config, StorageSettings storage, boolean readable) {
+    }
+
     @Override
     public void onEnable() {
+        this.configFile = new ConfigFile(new File(this.getDataFolder(), "config.yml"), this.bundledConfig(), this.getSLF4JLogger());
+        final Loaded loaded = this.loadConfig();
+        final PluginConfig config = loaded.config();
+        final String mainWorld = Bukkit.getWorlds().isEmpty() ? "world" : Bukkit.getWorlds().getFirst().getName();
+        this.format = new Format(NAMESPACE, ZoneId.systemDefault(), mainWorld);
+        this.texts = new Texts(this.format, this.itemNames(), config.defaultLocale());
+        this.translations = new Lang(this, NAMESPACE);
+        this.translations.load(config.prefixName());
+
+        this.getDataFolder().mkdirs();
+        // If the storage can't be opened the plugin keeps running locked: tombstones stay protected,
+        // nothing can be looted or changed, and players who die drop their items as usual.
+        this.storage = new StorageManager(this.getSLF4JLogger());
+        if (loaded.readable()) {
+            this.storage.open(loaded.storage());
+        } else {
+            // The storage settings in the file are unknown: opening the default backend would split the data.
+            this.storage.lock(UNREADABLE_CONFIG);
+        }
+
+        this.coreProtect = new CoreProtectHook(this.getSLF4JLogger());
+        this.coreProtect.connect(this.getServer().getPluginManager(), config.coreProtect());
+        this.displays = this.createDisplays(this.texts, config);
+        this.service = new GraveService(this, this.texts, config, this.storage, this.displays, this.coreProtect);
+        if (!this.storage.locked()) {
+            this.service.loadAll();
+        }
+
+        this.dialogs = new GraveDialogs(this.service);
+        final PluginManager pm = this.getServer().getPluginManager();
+        pm.registerEvents(new GraveListener(this.service, this.dialogs), this);
+        pm.registerEvents(new ProtectionListener(this.service.registry()), this);
+        pm.registerEvents(new WorldListener(this, this.service), this);
+        pm.registerEvents(new LockedStorageListener(this.service), this);
+
+        this.migrations = new StorageCommands(this, this.storage, this.service, this.dialogs, this.format);
+        this.command = new GraveCommand(this, this.service, this.dialogs, this.migrations);
+        final GraveCommand tree = this.command;
+        this.getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event ->
+            event.registrar().register(tree.build(), "Graves: your graves, sharing them, staff tools and admin commands."));
+
+        this.service.showLoaded();
+        this.ticker = this.getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
+
+        this.diagnostics = new Diagnostics(this, NAMESPACE, "/" + GraveCommand.ROOT + " status", this.healthChecks());
         this.getSLF4JLogger().info(this.getPluginMeta().getName() + " " + this.getPluginMeta().getVersion() + " enabled.");
+        this.diagnostics.startup();
+    }
+
+    /** Every second: expiry, warnings and the countdown text. Errors are logged, never thrown into the scheduler. */
+    private void tick() {
+        try {
+            this.service.tick();
+        } catch (final RuntimeException e) {
+            this.getSLF4JLogger().error("Error while updating graves", e);
+        }
+    }
+
+    /** The checks behind the startup summary and {@code /grave status}, in display order. */
+    private HealthCheckRunner healthChecks() {
+        final HealthCheckRunner runner = new HealthCheckRunner(NAMESPACE, this.getSLF4JLogger(),
+            task -> this.getServer().getScheduler().runTaskAsynchronously(this, task));
+        runner.register(new VersionCheck(NAMESPACE, this.getPluginMeta().getVersion(), Bukkit::getName, Bukkit::getMinecraftVersion));
+        runner.register(new StorageCheck(NAMESPACE, this.storage));
+        runner.register(new LanguagesCheck(NAMESPACE, this.translations));
+        runner.register(new ConfigCheck(NAMESPACE, () -> this.configProblems));
+        runner.register(new DependenciesCheck(NAMESPACE, this.getClass().getClassLoader(), () -> {
+            final StorageSettings settings = this.storage.settings();
+            return settings == null ? StorageType.SQLITE : settings.type();
+        }));
+        runner.register(new IntegrationsCheck(NAMESPACE, this.coreProtect));
+        runner.register(new GravesCheck(NAMESPACE, this.service));
+        runner.register(new IntegrityCheck(NAMESPACE, this.service));
+        return runner;
+    }
+
+    /**
+     * Updates config.yml (adds new settings, migrates older layouts after a backup) and reads it.
+     * Every problem found on the way is kept for the config health check.
+     */
+    private Loaded loadConfig() {
+        final ConfigFile.Result file = this.configFile.update();
+        this.reloadConfig();
+        final PluginConfig config = PluginConfig.load(this.getConfig(), this.getSLF4JLogger());
+        final StorageSettings storageSettings = StorageSettings.load(this.getConfig(), this.getDataFolder(), this.getSLF4JLogger());
+        final List<ConfigProblem> problems = new ArrayList<>(file.problems());
+        problems.addAll(config.problems());
+        problems.addAll(storageSettings.problems());
+        this.configProblems = List.copyOf(problems);
+        this.configReadable = file.readable();
+        return new Loaded(config, storageSettings, file.readable());
+    }
+
+    private String bundledConfig() {
+        try (InputStream in = this.getResource("config.yml")) {
+            if (in == null) {
+                throw new IllegalStateException("config.yml is missing from the plugin jar");
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (final IOException e) {
+            throw new IllegalStateException("config.yml in the plugin jar can't be read", e);
+        }
+    }
+
+    /** The health checks behind the startup summary, the reload reply and {@code /grave status}. */
+    public Diagnostics diagnostics() {
+        return this.diagnostics;
+    }
+
+    /** config.yml on disk, for changes made by commands (they keep the admin's comments). */
+    public ConfigFile configFile() {
+        return this.configFile;
+    }
+
+    @Override
+    public void onDisable() {
+        if (this.ticker != null) {
+            this.ticker.cancel();
+            this.ticker = null;
+        }
+        if (this.dialogs != null) {
+            this.dialogs.open().closeAll();
+        }
+        if (this.service != null) {
+            this.service.menus().closeEverything();
+        }
+        if (this.translations != null) {
+            this.translations.unload();
+        }
+        if (this.displays != null) {
+            this.displays.hideAll();
+        }
+        if (this.migrations != null) {
+            this.migrations.cancelRunning();
+        }
+        if (this.storage != null) {
+            this.storage.close(); // finishes every queued write first
+        }
+    }
+
+    /** The floating texts. Overridden in tests, where MockBukkit can't simulate display entities. */
+    protected DisplayManager createDisplays(final Texts texts, final PluginConfig config) {
+        return new DisplayManager(this, texts, config);
+    }
+
+    /** How item names are rendered. Overridden in tests, where MockBukkit lacks {@code effectiveName()}. */
+    protected ItemNames itemNames() {
+        return ItemNames.EFFECTIVE;
+    }
+
+    /**
+     * {@code /grave reload}: checks the permission itself, since commands can also come from other
+     * sources. Replies once the startup checks ran again ({@code reloaded} or
+     * {@code reloaded-with-problems}).
+     */
+    public boolean reload(final CommandSender actor) {
+        if (!Permissions.has(actor, Permissions.RELOAD)) {
+            Texts.send(actor, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
+            return false;
+        }
+        if (this.storage.state() == StorageManager.State.MIGRATING) {
+            this.service.checkWritable(actor); // "data is being migrated, try again in a moment"
+            return false;
+        }
+        this.reload();
+        this.getSLF4JLogger().info(actor.getName() + " reloaded the configuration.");
+        this.diagnostics.afterReload(actor);
+        return true;
+    }
+
+    /**
+     * Re-reads config.yml and the lang files. If the storage settings changed (or the storage was
+     * locked), the old backend is flushed and closed and the graves are loaded from the new one.
+     */
+    public void reload() {
+        this.dialogs.open().closeAll();
+        this.service.menus().closeEverything();
+        final Loaded loaded = this.loadConfig();
+        if (!loaded.readable()) {
+            // Keep running exactly as before; the broken file is reported by the config check.
+            this.getSLF4JLogger().warn("config.yml can't be read, so the settings loaded before stay active. Only the language files were reloaded.");
+            this.translations.load(this.service.config().prefixName());
+            return;
+        }
+        final PluginConfig config = loaded.config();
+        this.texts.defaultLocale(config.defaultLocale());
+        this.translations.load(config.prefixName());
+        this.service.reload(config);
+        this.coreProtect.connect(this.getServer().getPluginManager(), config.coreProtect());
+        this.reopenStorage(loaded.storage(), false);
+        this.displays.hideAll();
+        this.service.showLoaded();
+    }
+
+    /**
+     * Reopens the storage when its settings changed, it was locked, or {@code force} is set (after a
+     * migration replaced the active backend's data), and loads the graves from it. If it can't be
+     * opened the storage is locked afterwards.
+     */
+    public void reloadStorage(final boolean force) {
+        final StorageSettings current = this.storage.settings();
+        if (!this.configReadable && current == null) {
+            return; // the storage settings are unknown: stay locked
+        }
+        final StorageSettings settings = this.configReadable
+            ? StorageSettings.load(this.getConfig(), this.getDataFolder(), this.getSLF4JLogger()) : current;
+        this.reopenStorage(settings, force);
+        this.displays.hideAll();
+        this.service.showLoaded();
+    }
+
+    private void reopenStorage(final StorageSettings settings, final boolean force) {
+        if (force) {
+            this.storage.close();
+        }
+        if (this.storage.reopen(settings)) {
+            this.service.clearLoaded();
+            if (!this.storage.locked()) {
+                this.service.loadAll();
+            }
+        }
     }
 }

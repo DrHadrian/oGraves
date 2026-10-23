@@ -71,6 +71,18 @@ class HeadstoneModelTest extends PluginTestBase {
     }
 
     @Test
+    void theEngravingIsOnTheSideTheFaceLooksAt() {
+        assertEquals(180f, HeadstoneModel.modelYaw(0f));
+        assertEquals(270f, HeadstoneModel.modelYaw(90f));
+        assertEquals(0f, HeadstoneModel.modelYaw(180f));
+        assertEquals(157.5f, HeadstoneModel.modelYaw(337.5f));
+        for (int step = 0; step < 16; step++) {
+            final float yaw = HeadstoneModel.modelYaw(step * 22.5f);
+            assertTrue(yaw >= 0 && yaw < 360, "yaw " + yaw);
+        }
+    }
+
+    @Test
     void shortNamesAreEngravedLongOnesGetRip() {
         assertTrue(HeadstoneModel.engravesName("Steve"));
         assertTrue(HeadstoneModel.engravesName("DrHadrian1"), "10 characters still fit");

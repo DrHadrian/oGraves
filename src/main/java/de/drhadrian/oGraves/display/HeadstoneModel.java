@@ -76,6 +76,17 @@ public final class HeadstoneModel {
     private HeadstoneModel() {
     }
 
+    /**
+     * The yaw the model's parts are spawned with, for a head turned to {@code headYaw}
+     * ({@link de.drhadrian.oGraves.grave.GraveService#yaw}). A head and a display entity with the
+     * same yaw face opposite ways (seen in game), so the model is turned half way round to put the
+     * engraving on the same side as the face.
+     */
+    public static float modelYaw(final float headYaw) {
+        final float yaw = (headYaw + 180f) % 360f;
+        return yaw < 0 ? yaw + 360f : yaw;
+    }
+
     /** True if the owner's name fits on the stone; otherwise the lang key {@code ograves.tombstone.engraving} ("RIP") is used. */
     public static boolean engravesName(final String ownerName) {
         return !ownerName.isBlank() && ownerName.length() <= MAX_NAME_LENGTH;

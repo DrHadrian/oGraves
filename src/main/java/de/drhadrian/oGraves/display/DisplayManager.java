@@ -192,7 +192,8 @@ public class DisplayManager {
     protected List<Display> spawnModel(final Grave grave, final Location base) {
         final World world = base.getWorld();
         final Block head = base.getBlock().getRelative(BlockFace.UP);
-        final float yaw = head.getBlockData() instanceof final Rotatable rotatable ? GraveService.yaw(rotatable.getRotation()) : 0f;
+        final float headYaw = head.getBlockData() instanceof final Rotatable rotatable ? GraveService.yaw(rotatable.getRotation()) : 0f;
+        final float yaw = HeadstoneModel.modelYaw(headYaw);
         final Location at = new Location(world, base.getX(), base.getBlockY(), base.getZ(), yaw, 0f);
         final List<Display> parts = new ArrayList<>();
         try {

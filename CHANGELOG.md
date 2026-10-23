@@ -3,6 +3,14 @@
 All notable changes to oGraves. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-10-23
+
+Supported: Paper 26.3, Java 25.
+
+### Fixed
+- `headstone` style: the stone was turned the wrong way, so the engraving was on the back of the
+  head. Existing graves are fixed when their chunk loads (the stone is never saved).
+
 ## [1.1.0] - 2026-10-23
 
 Supported: Paper 26.3, Java 25.

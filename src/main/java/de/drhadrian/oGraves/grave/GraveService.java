@@ -4,6 +4,8 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import de.drhadrian.oGraves.command.Permissions;
 import de.drhadrian.oGraves.config.PluginConfig;
 import de.drhadrian.oGraves.display.DisplayManager;
+import de.drhadrian.oGraves.log.ActionLog;
+import de.drhadrian.oGraves.log.BlockLog;
 import de.drhadrian.oGraves.storage.GraveRecord;
 import de.drhadrian.oGraves.storage.LootRecord;
 import de.drhadrian.oGraves.storage.StorageManager;
@@ -59,6 +61,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -102,7 +105,10 @@ public final class GraveService {
     private final StorageManager storage;
     private final GraveRegistry registry = new GraveRegistry();
     private final DisplayManager displays;
-    private final CoreProtectHook coreProtect;
+    /** CoreProtect, or nothing; replaced on reload. */
+    private volatile BlockLog blockLog = BlockLog.NONE;
+    /** The daily action log files; null in tests that don't need them. */
+    private volatile @Nullable ActionLog actions;
     /** Hidden tag on the tombstone's head, so it stays protected even when the storage is locked. */
     private final NamespacedKey markerKey;
     private final GraveMenus menus;
@@ -112,14 +118,13 @@ public final class GraveService {
     private PluginConfig config;
 
     public GraveService(final Plugin plugin, final Texts texts, final PluginConfig config, final StorageManager storage,
-                        final DisplayManager displays, final CoreProtectHook coreProtect) {
+                        final DisplayManager displays) {
         this.plugin = plugin;
         this.logger = plugin.getSLF4JLogger();
         this.texts = texts;
         this.config = config;
         this.storage = storage;
         this.displays = displays;
-        this.coreProtect = coreProtect;
         this.markerKey = new NamespacedKey(plugin, "grave");
         this.menus = new GraveMenus(this);
     }
@@ -136,7 +141,9 @@ public final class GraveService {
     public StorageManager storage() { return this.storage; }
     public GraveMenus menus() { return this.menus; }
     public DisplayManager displays() { return this.displays; }
-    public CoreProtectHook coreProtect() { return this.coreProtect; }
+    public BlockLog blockLog() { return this.blockLog; }
+    public void blockLog(final BlockLog log) { this.blockLog = log; }
+    public void actionLog(final @Nullable ActionLog log) { this.actions = log; }
 
     /** Graves skipped while loading because their stored style or state is unknown. */
     public int skippedRows() { return this.skippedRows; }
@@ -184,7 +191,7 @@ public final class GraveService {
 
     public void loadAll() {
         this.skippedRows = 0;
-        final List<GraveRecord> rows = this.storage.graves().findAll().join();
+        final List<GraveRecord> rows = this.storage.graves().findLive().join();
         for (final GraveRecord row : rows) {
             final Grave grave = this.fromRecord(row);
             if (grave != null) {
@@ -215,6 +222,7 @@ public final class GraveService {
             grave.unreadableContents(row.contents());
         }
         grave.xp(row.xp());
+        grave.snapshot(row.snapshot(), row.snapshotXp());
         grave.state(state);
         grave.placed(row.placed());
         grave.warned(row.warned());
@@ -241,7 +249,7 @@ public final class GraveService {
             return;
         }
         if (!grave.isActive()) {
-            if (this.storage.writable() && this.restoreBlocks(grave)) {
+            if (this.storage.writable() && this.restoreBlocks(grave, null)) {
                 this.save(grave);
             }
             return;
@@ -254,10 +262,11 @@ public final class GraveService {
         if (this.originalsBack(grave)) {
             // Something (e.g. a CoreProtect rollback) put the original blocks back: build the tombstone again.
             this.registry.unindex(grave);
-            this.placeBlocks(grave, this.placedBaseData(grave), null, 0f);
+            this.placeBlocks(grave, this.placedBaseData(grave), null, 0f, ActionLog.AUTOMATIC);
             this.registry.index(grave);
             this.broken.remove(grave.id());
             this.displays.show(grave);
+            this.action("GRAVE_REBUILT", null, grave, entry -> { });
             this.logger.info("Rebuilt the tombstone of grave " + grave.id() + " of " + grave.ownerName() + " (its blocks had been reset).");
             return;
         }
@@ -342,6 +351,7 @@ public final class GraveService {
         }
         if (!this.storage.writable()) {
             this.logger.warn("No grave for " + player.getName() + ": the storage is " + this.storage.state() + ". Their items dropped.");
+            this.notCreated(player, drops, "storage-unavailable");
             this.later(player, Msg.of("ograves.grave.unavailable"));
             return null;
         }
@@ -354,6 +364,7 @@ public final class GraveService {
         if (spot == null) {
             this.logger.warn("No room for a grave for " + player.getName() + " at " + world.getName() + " " + at.getBlockX() + ", "
                 + at.getBlockY() + ", " + at.getBlockZ() + ". Their items dropped.");
+            this.notCreated(player, drops, "no-room");
             this.later(player, Msg.of("ograves.grave.no-room"));
             return null;
         }
@@ -391,14 +402,15 @@ public final class GraveService {
             base.getRelative(BlockFace.UP).getBlockData().getAsString(), now, now + this.config.expiryMinutes() * MINUTE);
         grave.items(items);
         grave.xp(event.getDroppedExp());
+        grave.snapshot(GraveItems.encode(items), event.getDroppedExp());
         try {
-            this.placeBlocks(grave, baseData, player.getPlayerProfile(), at.getYaw());
+            this.placeBlocks(grave, baseData, player.getPlayerProfile(), at.getYaw(), player.getName());
             this.registry.add(grave);
             this.save(grave);
         } catch (final RuntimeException e) {
             // Undo, so the items aren't both in a grave and on the ground; the caller lets them drop.
             this.registry.remove(grave);
-            this.restoreBlocks(grave);
+            this.restoreBlocks(grave, player);
             throw e;
         }
 
@@ -406,6 +418,7 @@ public final class GraveService {
         drops.clear();
         event.setDroppedExp(0);
         this.displays.show(grave);
+        this.action("GRAVE_CREATED", player, grave, entry -> entry.items("items", GraveItems.stacks(grave.items())).with("xp", grave.xp()));
         this.logger.info("Created grave " + grave.id() + " for " + player.getName() + " (" + player.getUniqueId() + ") at " + world.getName()
             + " " + spot.x() + ", " + spot.y() + ", " + spot.z() + " with " + grave.itemCount() + " item(s) and " + grave.xp() + " xp.");
         this.later(player, Msg.of("ograves.grave.created",
@@ -440,14 +453,15 @@ public final class GraveService {
      * Builds the tombstone: the base block and the player head above it. The head carries the
      * grave id as a hidden tag. The replaced blocks are logged in CoreProtect.
      */
-    private void placeBlocks(final Grave grave, final BlockData baseData, final @Nullable PlayerProfile profile, final float yaw) {
+    private void placeBlocks(final Grave grave, final BlockData baseData, final @Nullable PlayerProfile profile, final float yaw,
+                             final String actor) {
         final Block base = grave.base().block();
         if (base == null) {
             return;
         }
         final Block head = base.getRelative(BlockFace.UP);
-        final BlockData oldBase = base.getBlockData();
-        final BlockData oldHead = head.getBlockData();
+        final BlockState oldBase = base.getState();
+        final BlockState oldHead = head.getState();
         base.setBlockData(baseData, false);
         grave.placed(true); // from now on restoreBlocks can undo this
         final BlockData headData = Material.PLAYER_HEAD.createBlockData();
@@ -468,12 +482,19 @@ public final class GraveService {
             skull.getPersistentDataContainer().set(this.markerKey, PersistentDataType.STRING, grave.id().toString());
             skull.update(true, false);
         }
-        final Location baseAt = base.getLocation();
-        final Location headAt = head.getLocation();
-        this.coreProtect.removed(baseAt, oldBase);
-        this.coreProtect.removed(headAt, oldHead);
-        this.coreProtect.placed(baseAt, baseData);
-        this.coreProtect.placed(headAt, head.getBlockData());
+        this.logReplaced(actor, oldBase, base);
+        this.logReplaced(actor, oldHead, head);
+    }
+
+    /** Tells the block logger that {@code actor} replaced {@code before} with what {@code block} is now (air is never "placed" or "removed"). */
+    private void logReplaced(final String actor, final BlockState before, final Block block) {
+        final BlockLog log = this.blockLog;
+        if (!before.getType().isAir()) {
+            log.removed(actor, before);
+        }
+        if (!block.getType().isAir()) {
+            log.placed(actor, block.getState());
+        }
     }
 
     /** The 16-step head rotation closest to the direction the player was facing. */
@@ -492,7 +513,8 @@ public final class GraveService {
      * Puts the original blocks back and removes the tombstone, if its chunk is loaded. Blocks that
      * are no longer ours (changed by something else) are left alone. Returns true if done.
      */
-    private boolean restoreBlocks(final Grave grave) {
+    private boolean restoreBlocks(final Grave grave, final @Nullable CommandSender who) {
+        final String actor = actorName(who);
         if (!grave.placed()) {
             return true;
         }
@@ -505,12 +527,12 @@ public final class GraveService {
         }
         final Block head = base.getRelative(BlockFace.UP);
         if (head.getType() == Material.PLAYER_HEAD) {
-            this.restoreBlock(head, grave.originalHead());
+            this.restoreBlock(head, grave.originalHead(), actor);
         } else {
             this.logger.warn("The head of grave " + grave.id() + " at " + grave.head() + " was already gone; left as is.");
         }
         if (isBlock(base, grave.placedBase())) {
-            this.restoreBlock(base, grave.originalBase());
+            this.restoreBlock(base, grave.originalBase(), actor);
         } else {
             this.logger.warn("The base block of grave " + grave.id() + " at " + grave.base() + " was already changed; left as is.");
         }
@@ -521,20 +543,23 @@ public final class GraveService {
         return true;
     }
 
-    private void restoreBlock(final Block block, final String original) {
+    private void restoreBlock(final Block block, final String original, final String actor) {
         BlockData data = this.parse(original);
         if (data == null) {
             this.logger.warn("The original block '" + original + "' at " + BlockPos.of(block) + " no longer exists in the game, using air.");
             data = Material.AIR.createBlockData();
         }
-        this.coreProtect.removed(block.getLocation(), block.getBlockData());
+        final BlockState before = block.getState();
         block.setBlockData(data, true);
-        this.coreProtect.placed(block.getLocation(), data);
+        this.logReplaced(actor, before, block);
     }
 
-    /** Restores the blocks now, or as soon as the chunk is loaded (it is loaded for that, if the world exists). */
-    private void restoreBlocksSoon(final Grave grave) {
-        if (this.restoreBlocks(grave)) {
+    /**
+     * Restores the blocks now, or as soon as the chunk is loaded (it is loaded for that, if the world
+     * exists). {@code who} took the tombstone away; null: nobody in particular (#oGraves).
+     */
+    private void restoreBlocksSoon(final Grave grave, final @Nullable CommandSender who) {
+        if (this.restoreBlocks(grave, who)) {
             return;
         }
         final World world = grave.base().bukkitWorld();
@@ -546,7 +571,7 @@ public final class GraveService {
                 return;
             }
             final boolean registered = this.registry.byId(grave.id()) == grave;
-            if (this.restoreBlocks(grave) && registered) {
+            if (this.restoreBlocks(grave, who) && registered) {
                 this.save(grave);
             }
         });
@@ -709,6 +734,16 @@ public final class GraveService {
     /** Logs the loot, tells the owner, and removes the grave once it's empty. */
     private void afterLoot(final Player looter, final Grave grave, final List<ItemStack> taken, final int xp, final LootKind kind) {
         this.log(grave, looter.getUniqueId(), looter.getName(), kind, taken, xp);
+        if (grave.placed()) {
+            // CoreProtect only logs item moves for real containers: the loot shows up as a click on the head.
+            final Location head = grave.head().center();
+            if (head != null) {
+                this.blockLog.interaction(looter.getName(), head.toBlockLocation());
+            }
+        }
+        final boolean emptied = grave.isEmpty();
+        this.action("GRAVE_LOOTED", looter, grave, entry -> entry.with("kind", kind.id()).items("items", taken).with("xp", xp)
+            .with("emptied", emptied));
         final int count = GraveItems.countStacks(taken);
         if (!grave.isOwner(looter) && this.config.notifyLooted() && count > 0) {
             this.notifyOwner(grave, locale -> Msg.of("ograves.notify.looted",
@@ -724,7 +759,7 @@ public final class GraveService {
         }
         if (grave.isEmpty()) {
             this.logger.info(looter.getName() + " emptied grave " + grave.id() + " of " + grave.ownerName() + ".");
-            this.delete(grave);
+            this.finish(grave, GraveState.LOOTED, looter);
         } else {
             this.save(grave);
             this.menus.refresh(grave);
@@ -733,13 +768,134 @@ public final class GraveService {
 
     private void log(final Grave grave, final UUID looter, final String looterName, final LootKind kind, final List<ItemStack> taken,
                      final int xp) {
-        if (taken.isEmpty() && xp == 0) {
-            return;
+        if ((taken.isEmpty() && xp == 0) || !this.config.logHistory()) {
+            return; // logging.history off: no new loot entries (the action log still has the line)
         }
         final BlockPos at = grave.base();
         this.storage.loots().add(new LootRecord(0, grave.id(), System.currentTimeMillis(), looter, looterName, grave.owner(),
             grave.ownerName(), kind.id(), GraveItems.encodeStacks(taken), GraveItems.countStacks(taken), xp,
             at.world(), at.x(), at.y(), at.z()));
+    }
+
+    // ================================================================== action log
+
+    /** The name logged for {@code who}: the player, or {@code #oGraves} for the console and automatic actions (null). */
+    static String actorName(final @Nullable CommandSender who) {
+        return who == null ? ActionLog.AUTOMATIC : ActionLog.actorName(who);
+    }
+
+    /**
+     * One line in the action log about {@code grave}, done by {@code who} (null: #oGraves). Nothing
+     * happens while {@code logging.files} is off; a failure never stops the action.
+     */
+    private void action(final String action, final @Nullable CommandSender who, final Grave grave, final Consumer<ActionLog.Entry> fields) {
+        final ActionLog log = this.actions;
+        if (log == null || !log.enabled()) {
+            return;
+        }
+        try {
+            final ActionLog.Entry entry = who == null ? log.automatic(action) : log.entry(action, who);
+            entry.at(grave.base()).with("grave", grave.id()).player("owner", grave.ownerName(), grave.owner());
+            fields.accept(entry);
+            entry.write();
+        } catch (final RuntimeException e) {
+            this.logger.warn("Could not write the action log line " + action + " for grave " + grave.id() + "; the action itself was done", e);
+        }
+    }
+
+    /** A death that got no grave although it would have: the items dropped like in vanilla. Logged for "where are my items?". */
+    public void notCreated(final Player player, final List<ItemStack> drops, final String reason) {
+        final ActionLog log = this.actions;
+        if (log == null || !log.enabled()) {
+            return;
+        }
+        try {
+            log.entry("GRAVE_NOT_CREATED", player).at(BlockPos.of(player.getLocation().getBlock())).with("reason", reason)
+                .items("dropped", drops).write();
+        } catch (final RuntimeException e) {
+            this.logger.warn("Could not write the action log line GRAVE_NOT_CREATED for " + player.getName(), e);
+        }
+    }
+
+    // ================================================================== finished graves (history)
+
+    /**
+     * Gives a finished grave's items again, as they were at death (its snapshot), to {@code receiver}:
+     * for staff after a bug or a dispute. The command asked for confirmation first, since the items
+     * were already taken once. Logged like a restore; the grave stays in the history as restored.
+     */
+    public boolean restoreFinished(final CommandSender actor, final GraveRecord record, final Player receiver) {
+        if (!Permissions.has(actor, Permissions.RESTORE)) {
+            Texts.send(actor, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
+            return false;
+        }
+        if (!record.finished()) {
+            Texts.send(actor, Msg.of("ograves.grave.gone"), Sounds.ERROR);
+            return false;
+        }
+        if (!this.checkWritable(actor)) {
+            return false;
+        }
+        final List<GraveItem> items;
+        try {
+            items = GraveItems.decode(record.snapshot());
+        } catch (final IllegalArgumentException e) {
+            this.logger.warn("The snapshot of grave " + record.id() + " of " + record.ownerName() + " can't be read: " + e.getMessage());
+            Texts.send(actor, Msg.of("ograves.grave.unreadable"), Sounds.ERROR);
+            return false;
+        }
+        final PlayerInventory inventory = receiver.getInventory();
+        final ItemStack[] before = new ItemStack[GraveItem.RESTORABLE_SLOTS];
+        for (int i = 0; i < before.length; i++) {
+            before[i] = inventory.getItem(i);
+        }
+        final LootPlanner.Result plan = LootPlanner.plan(before, items, record.owner().equals(receiver.getUniqueId()));
+        this.apply(inventory, before, plan.inventory());
+        final List<ItemStack> droppedStacks = GraveItems.stacks(plan.remaining());
+        for (final ItemStack left : droppedStacks) {
+            // Never delete items: what doesn't fit lands at the receiver's feet.
+            receiver.getWorld().dropItemNaturally(receiver.getLocation(), left);
+        }
+        final int dropped = droppedStacks.stream().mapToInt(ItemStack::getAmount).sum();
+        if (record.snapshotXp() > 0) {
+            receiver.giveExp(record.snapshotXp());
+        }
+        final List<ItemStack> all = GraveItems.stacks(items);
+        final BlockPos at = new BlockPos(record.world(), record.x(), record.y(), record.z());
+        if (this.config.logHistory()) {
+            this.storage.loots().add(new LootRecord(0, record.id(), System.currentTimeMillis(), receiver.getUniqueId(), receiver.getName(),
+                record.owner(), record.ownerName(), LootKind.RESTORE.id(), GraveItems.encodeStacks(all), GraveItems.countStacks(all),
+                record.snapshotXp(), at.world(), at.x(), at.y(), at.z()));
+        }
+        final ActionLog log = this.actions;
+        if (log != null && log.enabled()) {
+            try {
+                log.entry("GRAVE_RESTORED", actor).at(at).with("grave", record.id()).player("owner", record.ownerName(), record.owner())
+                    .player("receiver", receiver.getName(), receiver.getUniqueId()).with("from", "history").with("was", record.state())
+                    .items("items", all).with("xp", record.snapshotXp()).items("dropped", droppedStacks).write();
+            } catch (final RuntimeException e) {
+                this.logger.warn("Could not write the action log line GRAVE_RESTORED for grave " + record.id(), e);
+            }
+        }
+        // Stays in the history, now as restored by this staff member.
+        this.storage.graves().save(new GraveRecord(record.id(), record.owner(), record.ownerName(), record.world(), record.worldName(),
+            record.x(), record.y(), record.z(), record.style(), record.placedBase(), record.originalBase(), record.originalHead(),
+            record.contents(), record.xp(), record.createdAt(), record.expiresAt(), GraveState.RESTORED.id(), false, record.warned(),
+            record.trusted(), record.snapshot(), record.snapshotXp(), System.currentTimeMillis(), actorName(actor),
+            actor instanceof final Player player ? player.getUniqueId() : null));
+        Texts.send(receiver, Msg.of("ograves.staff.restored-to-you", Argument.string("owner", record.ownerName())), Sounds.RECEIVE);
+        if (actor != receiver) {
+            Texts.send(actor, Msg.of("ograves.staff.restored", Argument.string("owner", record.ownerName()),
+                Argument.string("player", receiver.getName())), Sounds.SUCCESS);
+        }
+        if (dropped > 0) {
+            Texts.send(receiver, Msg.of("ograves.staff.dropped", Argument.component("count", this.texts.number(dropped, receiver.locale()))),
+                null);
+        }
+        this.logger.info(actor.getName() + " restored finished grave " + record.id() + " of " + record.ownerName() + " (" + record.state()
+            + ") again from its snapshot to " + receiver.getName() + " (" + GraveItems.count(items) + " item(s), " + record.snapshotXp()
+            + " xp" + (dropped > 0 ? ", " + dropped + " dropped at their feet" : "") + ").");
+        return true;
     }
 
     // ================================================================== trust
@@ -775,6 +931,7 @@ public final class GraveService {
             Texts.send(online, Msg.of("ograves.trust.received", Argument.string("owner", owner.getName()),
                 Argument.component("location", this.texts.location(grave))), Sounds.RECEIVE);
         }
+        this.action("GRAVE_TRUSTED", owner, grave, entry -> entry.player("player", targetName, target));
         this.logger.info(owner.getName() + " trusted " + targetName + " (" + target + ") for grave " + grave.id() + ".");
         return true;
     }
@@ -791,6 +948,7 @@ public final class GraveService {
         this.menus.closeViewer(grave, target);
         Texts.send(owner, Msg.of("ograves.trust.removed", Argument.string("player", targetName),
             Argument.component("location", this.texts.location(grave))), Sounds.SUCCESS);
+        this.action("GRAVE_UNTRUSTED", owner, grave, entry -> entry.player("player", targetName, target));
         this.logger.info(owner.getName() + " no longer trusts " + targetName + " (" + target + ") for grave " + grave.id() + ".");
         return true;
     }
@@ -865,8 +1023,9 @@ public final class GraveService {
         }
         this.menus.closeAll(grave);
         grave.state(GraveState.EXPIRED);
-        this.restoreBlocksSoon(grave);
+        this.restoreBlocksSoon(grave, null);
         this.save(grave);
+        this.action("GRAVE_EXPIRED", null, grave, entry -> entry.items("items", GraveItems.stacks(grave.items())).with("xp", grave.xp()));
         this.logger.info("Grave " + grave.id() + " of " + grave.ownerName() + " expired with " + grave.itemCount() + " item(s) and "
             + grave.xp() + " xp. They are kept for the staff (/grave list expired).");
         if (this.config.notifyExpired()) {
@@ -929,9 +1088,12 @@ public final class GraveService {
         }
         this.logger.info(actor.getName() + " restored grave " + grave.id() + " of " + grave.ownerName() + " to " + receiver.getName()
             + " (" + GraveItems.count(grave.items()) + " item(s), " + xp + " xp" + (dropped > 0 ? ", " + dropped + " dropped at their feet" : "") + ").");
+        final List<ItemStack> droppedStacks = GraveItems.stacks(plan.remaining());
+        this.action("GRAVE_RESTORED", actor, grave, entry -> entry.player("receiver", receiver.getName(), receiver.getUniqueId())
+            .with("from", "grave").items("items", all).with("xp", xp).items("dropped", droppedStacks));
         grave.items(List.of());
         grave.xp(0);
-        this.delete(grave);
+        this.finish(grave, GraveState.RESTORED, actor);
         return true;
     }
 
@@ -958,6 +1120,8 @@ public final class GraveService {
         this.displays.show(grave);
         Texts.send(actor, Msg.of("ograves.staff.extended", Argument.string("owner", grave.ownerName()),
             Argument.component("time", this.texts.timeLeft(grave, Texts.localeOf(actor)))), Sounds.SUCCESS);
+        this.action("GRAVE_EXTENDED", actor, grave, entry -> entry.with("minutes", minutes).with("expires-at",
+            java.time.Instant.ofEpochMilli(grave.expiresAt()).truncatedTo(java.time.temporal.ChronoUnit.SECONDS)));
         this.logger.info(actor.getName() + " extended grave " + grave.id() + " of " + grave.ownerName() + " by " + minutes + " minute(s).");
         return true;
     }
@@ -978,12 +1142,15 @@ public final class GraveService {
         this.logger.info(actor.getName() + " removed grave " + grave.id() + " of " + grave.ownerName() + " at " + grave.worldName() + " "
             + grave.base().x() + ", " + grave.base().y() + ", " + grave.base().z() + " with " + grave.itemCount() + " item(s): "
             + this.describe(grave) + ".");
-        this.delete(grave);
+        this.removed(actor, grave, "remove");
         return true;
     }
 
-    /** Deletes several graves (purge, cleanup). Returns how many, or -1 if the storage isn't writable. */
-    public int removeAll(final CommandSender actor, final Collection<Grave> graves, final String permission) {
+    /**
+     * Deletes several graves ({@code reason} {@code purge} or {@code cleanup}). Returns how many, or -1
+     * if the storage isn't writable.
+     */
+    public int removeAll(final CommandSender actor, final Collection<Grave> graves, final String permission, final String reason) {
         if (!Permissions.has(actor, permission)) {
             Texts.send(actor, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
             return -1;
@@ -996,7 +1163,7 @@ public final class GraveService {
             if (this.registry.byId(grave.id()) == grave) {
                 this.logger.info(actor.getName() + " removed grave " + grave.id() + " of " + grave.ownerName() + " with "
                     + grave.itemCount() + " item(s): " + this.describe(grave) + ".");
-                this.delete(grave);
+                this.removed(actor, grave, reason);
                 removed++;
             }
         }
@@ -1012,16 +1179,33 @@ public final class GraveService {
         return parts.isEmpty() ? "nothing" : String.join(", ", parts);
     }
 
-    /** Removes a grave everywhere: menus, text, tombstone (now or when its chunk loads), registry and storage. */
-    private void delete(final Grave grave) {
+    /** A grave deleted by staff: logged with what was lost, then finished as {@code removed}. */
+    private void removed(final CommandSender actor, final Grave grave, final String reason) {
+        this.action("GRAVE_REMOVED", actor, grave, entry -> entry.with("reason", reason)
+            .items("items", GraveItems.stacks(grave.items())).with("xp", grave.xp()));
+        this.finish(grave, GraveState.REMOVED, actor);
+    }
+
+    /**
+     * Takes a grave out of the world for good: menus, text, tombstone (now or when its chunk loads,
+     * as {@code who}) and registry. With {@code logging.history} on it stays in the storage as
+     * {@code state} (looted, restored or removed) with its snapshot, so staff can see and restore
+     * it later ({@code /grave history}); otherwise it is deleted.
+     */
+    private void finish(final Grave grave, final GraveState state, final @Nullable CommandSender who) {
         this.menus.closeAll(grave);
         this.displays.hide(grave.id());
         this.registry.remove(grave);
         this.broken.remove(grave.id());
         if (grave.placed()) {
-            this.restoreBlocksSoon(grave);
+            this.restoreBlocksSoon(grave, who);
         }
-        this.storage.graves().delete(grave.id());
+        if (this.config.logHistory()) {
+            this.storage.graves().save(grave.record(state, System.currentTimeMillis(), actorName(who),
+                who instanceof final Player player ? player.getUniqueId() : null));
+        } else {
+            this.storage.graves().delete(grave.id());
+        }
     }
 
     // ================================================================== notifications and joining

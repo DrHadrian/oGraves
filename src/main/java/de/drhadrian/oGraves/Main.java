@@ -7,22 +7,23 @@ import de.drhadrian.oGraves.config.ConfigFile;
 import de.drhadrian.oGraves.config.ConfigProblem;
 import de.drhadrian.oGraves.config.PluginConfig;
 import de.drhadrian.oGraves.display.DisplayManager;
-import de.drhadrian.oGraves.grave.CoreProtectHook;
 import de.drhadrian.oGraves.grave.GraveService;
 import de.drhadrian.oGraves.health.ConfigCheck;
 import de.drhadrian.oGraves.health.DependenciesCheck;
 import de.drhadrian.oGraves.health.Diagnostics;
 import de.drhadrian.oGraves.health.GravesCheck;
 import de.drhadrian.oGraves.health.HealthCheckRunner;
-import de.drhadrian.oGraves.health.IntegrationsCheck;
 import de.drhadrian.oGraves.health.IntegrityCheck;
 import de.drhadrian.oGraves.health.LanguagesCheck;
+import de.drhadrian.oGraves.health.LoggingCheck;
 import de.drhadrian.oGraves.health.StorageCheck;
 import de.drhadrian.oGraves.health.VersionCheck;
 import de.drhadrian.oGraves.listener.GraveListener;
 import de.drhadrian.oGraves.listener.LockedStorageListener;
 import de.drhadrian.oGraves.listener.ProtectionListener;
 import de.drhadrian.oGraves.listener.WorldListener;
+import de.drhadrian.oGraves.log.ActionLog;
+import de.drhadrian.oGraves.log.BlockLogs;
 import de.drhadrian.oGraves.storage.StorageManager;
 import de.drhadrian.oGraves.storage.StorageSettings;
 import de.drhadrian.oGraves.storage.StorageType;
@@ -35,6 +36,7 @@ import de.drhadrian.oGraves.ui.GraveDialogs;
 import de.drhadrian.oGraves.ui.Sounds;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -63,7 +65,11 @@ public class Main extends JavaPlugin {
     private Texts texts;
     private Lang translations;
     private DisplayManager displays;
-    private CoreProtectHook coreProtect;
+    /** CoreProtect (or nothing) as found on enable and the last reload. */
+    private volatile BlockLogs.@Nullable Resolved blockLog;
+    private @Nullable ActionLog actionLog;
+    /** Deletes old log files, loot entries and finished graves once a day (logging.keep-days). */
+    private @Nullable BukkitTask retention;
     private GraveService service;
     private GraveDialogs dialogs;
     private ConfigFile configFile;
@@ -98,10 +104,15 @@ public class Main extends JavaPlugin {
             this.storage.lock(UNREADABLE_CONFIG);
         }
 
-        this.coreProtect = new CoreProtectHook(this.getSLF4JLogger());
-        this.coreProtect.connect(this.getServer().getPluginManager(), config.coreProtect());
         this.displays = this.createDisplays(this.texts, config);
-        this.service = new GraveService(this, this.texts, config, this.storage, this.displays, this.coreProtect);
+        this.service = new GraveService(this, this.texts, config, this.storage, this.displays);
+        this.actionLog = new ActionLog(this.getDataFolder().toPath().resolve("logs"), ZoneId.systemDefault(), this.getSLF4JLogger(), id -> {
+            final World world = Bukkit.getWorld(id);
+            return world == null ? null : world.getName();
+        });
+        this.actionLog.enabled(config.logFiles());
+        this.service.actionLog(this.actionLog);
+        this.connectBlockLog(config);
         if (!this.storage.locked()) {
             this.service.loadAll();
         }
@@ -121,6 +132,8 @@ public class Main extends JavaPlugin {
 
         this.service.showLoaded();
         this.ticker = this.getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
+        // First a minute after startup (the server is busy before), then once a day.
+        this.retention = this.getServer().getScheduler().runTaskTimer(this, this::deleteOldLogs, 20L * 60, 20L * 60 * 60 * 24);
 
         this.diagnostics = new Diagnostics(this, NAMESPACE, "/" + GraveCommand.ROOT + " status", this.healthChecks());
         this.getSLF4JLogger().info(this.getPluginMeta().getName() + " " + this.getPluginMeta().getVersion() + " enabled.");
@@ -147,8 +160,11 @@ public class Main extends JavaPlugin {
         runner.register(new DependenciesCheck(NAMESPACE, this.getClass().getClassLoader(), () -> {
             final StorageSettings settings = this.storage.settings();
             return settings == null ? StorageType.SQLITE : settings.type();
+        }, () -> {
+            final BlockLogs.Resolved log = this.blockLog;
+            return log == null || log.version() == null ? List.of() : List.of(BlockLogs.PLUGIN + " " + log.version());
         }));
-        runner.register(new IntegrationsCheck(NAMESPACE, this.coreProtect));
+        runner.register(new LoggingCheck(NAMESPACE, () -> this.blockLog, () -> this.service.config()));
         runner.register(new GravesCheck(NAMESPACE, this.service));
         runner.register(new IntegrityCheck(NAMESPACE, this.service));
         return runner;
@@ -192,11 +208,60 @@ public class Main extends JavaPlugin {
         return this.configFile;
     }
 
+    /** Picks CoreProtect (or nothing) for logging graves; on enable and reload. */
+    private void connectBlockLog(final PluginConfig config) {
+        final BlockLogs.Resolved resolved = this.resolveBlockLog(config.logCoreProtect());
+        this.blockLog = resolved;
+        this.service.blockLog(resolved.log());
+    }
+
+    /** Finds CoreProtect; tests replace it with a recording log. */
+    protected BlockLogs.Resolved resolveBlockLog(final boolean enabled) {
+        return BlockLogs.resolve(this.getServer(), enabled, this.getSLF4JLogger());
+    }
+
+    /**
+     * {@code logging.keep-days}: deletes loot entries, finished graves and action log files older than
+     * that many days (nothing with 0). Open and expired graves are never touched. The work runs on the
+     * storage thread and the log writer.
+     */
+    void deleteOldLogs() {
+        final int days = this.service.config().keepDays();
+        if (days <= 0) {
+            return;
+        }
+        final long cutoff = System.currentTimeMillis() - days * 24L * 60 * 60 * 1000;
+        if (this.storage.writable()) {
+            this.storage.loots().deleteOlderThan(cutoff).whenComplete((deleted, error) -> {
+                if (error == null && deleted > 0) {
+                    this.getSLF4JLogger().info("Deleted " + deleted + " loot log entr" + (deleted == 1 ? "y" : "ies") + " older than " + days
+                        + " days (logging.keep-days).");
+                }
+            });
+            this.storage.graves().deleteFinishedBefore(cutoff).whenComplete((deleted, error) -> {
+                if (error == null && deleted > 0) {
+                    this.getSLF4JLogger().info("Deleted " + deleted + " finished grave(s) older than " + days + " days (logging.keep-days).");
+                }
+            });
+        }
+        if (this.actionLog != null) {
+            this.actionLog.deleteOlderThan(days).thenAccept(deleted -> {
+                if (deleted > 0) {
+                    this.getSLF4JLogger().info("Deleted " + deleted + " action log file(s) older than " + days + " days (logging.keep-days).");
+                }
+            });
+        }
+    }
+
     @Override
     public void onDisable() {
         if (this.ticker != null) {
             this.ticker.cancel();
             this.ticker = null;
+        }
+        if (this.retention != null) {
+            this.retention.cancel();
+            this.retention = null;
         }
         if (this.dialogs != null) {
             this.dialogs.open().closeAll();
@@ -215,6 +280,9 @@ public class Main extends JavaPlugin {
         }
         if (this.storage != null) {
             this.storage.close(); // finishes every queued write first
+        }
+        if (this.actionLog != null) {
+            this.actionLog.close(); // writes every queued line first
         }
     }
 
@@ -266,10 +334,14 @@ public class Main extends JavaPlugin {
         this.texts.defaultLocale(config.defaultLocale());
         this.translations.load(config.prefixName());
         this.service.reload(config);
-        this.coreProtect.connect(this.getServer().getPluginManager(), config.coreProtect());
+        this.connectBlockLog(config);
+        if (this.actionLog != null) {
+            this.actionLog.enabled(config.logFiles());
+        }
         this.reopenStorage(loaded.storage(), false);
         this.displays.hideAll();
         this.service.showLoaded();
+        this.deleteOldLogs(); // a new keep-days takes effect right away
     }
 
     /**

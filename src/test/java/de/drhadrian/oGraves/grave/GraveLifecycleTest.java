@@ -1,6 +1,7 @@
 package de.drhadrian.oGraves.grave;
 
 import de.drhadrian.oGraves.command.Permissions;
+import de.drhadrian.oGraves.storage.GraveRecord;
 import de.drhadrian.oGraves.storage.LootRecord;
 import de.drhadrian.oGraves.storage.StorageManager;
 import de.drhadrian.oGraves.support.PluginTestBase;
@@ -220,7 +221,13 @@ class GraveLifecycleTest extends PluginTestBase {
         assertTrue(anyContains(messages(this.owner), "You got your items back"));
 
         this.flush();
-        assertTrue(this.service().storage().graves().findAll().join().isEmpty());
+        assertTrue(this.service().storage().graves().findLive().join().isEmpty(), "not loaded again");
+        final GraveRecord kept = this.service().storage().graves().find(grave.id()).join();
+        assertEquals("looted", kept.state(), "kept as history");
+        assertEquals("Owner", kept.finishedBy());
+        assertEquals(this.owner.getUniqueId(), kept.finishedById());
+        assertEquals(4, GraveItems.decode(kept.snapshot()).size(), "with what it held at death");
+        assertEquals(25, kept.snapshotXp());
         final List<LootRecord> log = this.service().storage().loots().ofPlayer(this.owner.getUniqueId(), 1, 10).join();
         assertEquals(1, log.size());
         assertEquals("owner", log.getFirst().kind());
@@ -349,6 +356,7 @@ class GraveLifecycleTest extends PluginTestBase {
         this.flush();
         assertEquals(1, this.service().storage().notifications().count().join(), "notification waits for the owner");
         assertEquals("expired", this.service().storage().graves().findAll().join().getFirst().state());
+        assertEquals(0L, this.service().storage().graves().findAll().join().getFirst().finishedAt(), "expired is not finished");
     }
 
     @Test

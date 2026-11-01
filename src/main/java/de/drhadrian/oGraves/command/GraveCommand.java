@@ -8,9 +8,11 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import de.drhadrian.oGraves.Main;
+import de.drhadrian.oGraves.grave.BlockPos;
 import de.drhadrian.oGraves.grave.Grave;
 import de.drhadrian.oGraves.grave.GraveItems;
 import de.drhadrian.oGraves.grave.GraveService;
+import de.drhadrian.oGraves.storage.GraveRecord;
 import de.drhadrian.oGraves.storage.LootRecord;
 import de.drhadrian.oGraves.text.Msg;
 import de.drhadrian.oGraves.text.Palette;
@@ -26,6 +28,8 @@ import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.minimessage.translation.Argument;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.kyori.adventure.translation.GlobalTranslator;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
@@ -38,6 +42,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
@@ -55,6 +60,7 @@ public final class GraveCommand {
     private static final int HOVER_ITEMS = 20;
     /** Loot log kinds with their own message ({@code ograves.log.entry-<kind>}). */
     private static final List<String> LOG_KINDS = List.of("owner", "trusted", "staff", "restore");
+    private static final List<String> HISTORY_STATES = List.of("active", "expired", "looted", "restored", "removed");
 
     private final Main plugin;
     private final GraveService service;
@@ -99,10 +105,14 @@ public final class GraveCommand {
                 .executes(this.safe(ctx -> this.withTarget(ctx, grave -> this.open(executor(ctx), grave))))
                 .then(this.grave().executes(this.safe(ctx -> this.open(executor(ctx), graveOf(ctx))))))
             .then(Commands.literal("restore").requires(has(Permissions.RESTORE))
-                .then(this.grave()
-                    .executes(this.safe(ctx -> this.restore(ctx.getSource().getSender(), graveOf(ctx), null)))
+                .then(Commands.argument("grave", new GraveRefArgument(this.service))
+                    .executes(this.safe(ctx -> this.restore(ctx.getSource().getSender(), refOf(ctx), null, false)))
+                    .then(Commands.literal("confirm")
+                        .executes(this.safe(ctx -> this.restore(ctx.getSource().getSender(), refOf(ctx), null, true))))
                     .then(Commands.argument("player", ArgumentTypes.player())
-                        .executes(this.safe(this::restoreToPlayer)))))
+                        .executes(this.safe(ctx -> this.restoreToPlayer(ctx, false)))
+                        .then(Commands.literal("confirm")
+                            .executes(this.safe(ctx -> this.restoreToPlayer(ctx, true)))))))
             .then(Commands.literal("extend").requires(has(Permissions.EXTEND))
                 .then(this.grave()
                     .then(Commands.argument("minutes", IntegerArgumentType.integer(1, 10_080))
@@ -126,6 +136,10 @@ public final class GraveCommand {
                 .then(this.owner()
                     .executes(this.safe(ctx -> this.log(ctx.getSource().getSender(), playerOf(ctx), 1)))
                     .then(page().executes(this.safe(ctx -> this.log(ctx.getSource().getSender(), playerOf(ctx), pageOf(ctx)))))))
+            .then(Commands.literal("history").requires(has(Permissions.HISTORY))
+                .then(this.owner()
+                    .executes(this.safe(ctx -> this.history(ctx.getSource().getSender(), playerOf(ctx), 1)))
+                    .then(page().executes(this.safe(ctx -> this.history(ctx.getSource().getSender(), playerOf(ctx), pageOf(ctx)))))))
             .then(Commands.literal("version").requires(has(Permissions.VERSION))
                 .executes(this.safe(ctx -> this.version(ctx.getSource().getSender()))))
             .then(Commands.literal("reload").requires(has(Permissions.RELOAD))
@@ -209,13 +223,17 @@ public final class GraveCommand {
         return ctx.getArgument("grave", Grave.class);
     }
 
+    private static GraveRef refOf(final CommandContext<CommandSourceStack> ctx) {
+        return ctx.getArgument("grave", GraveRef.class);
+    }
+
     /** {@code restore <grave> <player>}: the selector resolves to one player (the server reports a selector that finds none). */
-    private int restoreToPlayer(final CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    private int restoreToPlayer(final CommandContext<CommandSourceStack> ctx, final boolean confirmed) throws CommandSyntaxException {
         final List<Player> players = ctx.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(ctx.getSource());
         if (players.isEmpty()) {
             return 0;
         }
-        return this.restore(ctx.getSource().getSender(), graveOf(ctx), players.getFirst());
+        return this.restore(ctx.getSource().getSender(), refOf(ctx), players.getFirst(), confirmed);
     }
 
     /** Runs {@code action} on the grave the executing player looks at. */
@@ -301,6 +319,7 @@ public final class GraveCommand {
         new HelpEntry("purge <player>", "purge", Permissions.PURGE),
         new HelpEntry("cleanup", "cleanup", Permissions.PURGE),
         new HelpEntry("log <player> [page]", "log", Permissions.LOG),
+        new HelpEntry("history <player> [page]", "history", Permissions.HISTORY),
         new HelpEntry("version", "version", Permissions.VERSION),
         new HelpEntry("reload", "reload", Permissions.RELOAD),
         new HelpEntry("status", "status", Permissions.STATUS),
@@ -518,6 +537,66 @@ public final class GraveCommand {
         return Command.SINGLE_SUCCESS;
     }
 
+    /**
+     * {@code restore}: a loaded grave right away; a finished one (from {@code /grave history}) is read
+     * from the storage and given again from its snapshot after a confirmation, since its items were
+     * already taken once.
+     */
+    private int restore(final CommandSender sender, final GraveRef ref, final @Nullable Player receiver, final boolean confirmed) {
+        if (ref.live() != null) {
+            return this.restore(sender, ref.live(), receiver);
+        }
+        if (!this.service.checkReadable(sender)) {
+            return 0;
+        }
+        this.service.storage().graves().find(ref.id()).thenAccept(record ->
+            Bukkit.getScheduler().runTask(this.plugin, () -> this.restoreFinished(sender, ref.id(), record, receiver, confirmed))
+        ).exceptionally(error -> {
+            Bukkit.getScheduler().runTask(this.plugin, () -> Texts.send(sender, Msg.of("ograves.staff.storage-error"), Sounds.ERROR));
+            return null;
+        });
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private void restoreFinished(final CommandSender sender, final UUID id, final @Nullable GraveRecord record, final @Nullable Player receiver,
+                                 final boolean confirmed) {
+        final Grave loaded = this.service.registry().byId(id);
+        if (loaded != null) {
+            this.restore(sender, loaded, receiver); // it was loaded in the meantime (e.g. a reload)
+            return;
+        }
+        if (record == null) {
+            Texts.send(sender, Msg.of("ograves.staff.unknown-grave", Argument.string("id", id.toString())), Sounds.ERROR);
+            return;
+        }
+        if (!record.finished()) {
+            // In the storage but not loaded: skipped on load (unknown style, a newer version) or its world is gone.
+            Texts.send(sender, Msg.of("ograves.grave.gone"), Sounds.ERROR);
+            return;
+        }
+        final Player target = receiver != null && receiver.isOnline() ? receiver : Bukkit.getPlayer(record.owner());
+        if (target == null) {
+            Texts.send(sender, Msg.of("ograves.staff.owner-offline", Argument.string("owner", record.ownerName()),
+                Argument.string("id", id.toString())), Sounds.ERROR);
+            return;
+        }
+        List<ItemStack> stacks;
+        try {
+            stacks = GraveItems.stacks(GraveItems.decode(record.snapshot()));
+        } catch (final IllegalArgumentException e) {
+            stacks = List.of();
+        }
+        final Locale locale = Texts.localeOf(sender);
+        this.confirmFirst(sender, confirmed, Msg.of("ograves.history.restore-title"),
+            Msg.of("ograves.history.restore-body",
+                Argument.component("state", Msg.of("ograves.history.state-" + record.state())),
+                Argument.string("player", record.finishedBy()),
+                Argument.component("time", this.texts().time(record.finishedAt(), locale)),
+                Argument.component("count", this.itemCount(stacks, sender)),
+                Argument.string("receiver", target.getName())),
+            () -> this.service.restoreFinished(sender, record, target));
+    }
+
     private int restore(final CommandSender sender, final Grave grave, final @Nullable Player receiver) {
         final Player target = receiver != null ? receiver : Bukkit.getPlayer(grave.owner());
         if (target == null) {
@@ -595,7 +674,7 @@ public final class GraveCommand {
             Msg.of("ograves.staff.purge-body", Argument.component("count", this.number(graves.size(), sender)),
                 Argument.string("owner", owner.name()), Argument.component("items", this.number(items, sender))),
             () -> {
-                final int removed = this.service.removeAll(sender, this.service.gravesOf(owner.id()), Permissions.PURGE);
+                final int removed = this.service.removeAll(sender, this.service.gravesOf(owner.id()), Permissions.PURGE, "purge");
                 if (removed >= 0) {
                     Texts.send(sender, Msg.of("ograves.staff.purged", Argument.component("count", this.number(removed, sender)),
                         Argument.string("owner", owner.name())), Sounds.SUCCESS);
@@ -615,7 +694,7 @@ public final class GraveCommand {
         }
         return this.confirmFirst(sender, confirmed, Msg.of("ograves.staff.cleanup-title"),
             Msg.of("ograves.staff.cleanup-body", Argument.component("count", this.number(orphaned.size(), sender))), () -> {
-                final int removed = this.service.removeAll(sender, this.orphaned(), Permissions.PURGE);
+                final int removed = this.service.removeAll(sender, this.orphaned(), Permissions.PURGE, "cleanup");
                 if (removed >= 0) {
                     Texts.send(sender, Msg.of("ograves.staff.cleaned", Argument.component("count", this.number(removed, sender))), Sounds.SUCCESS);
                 }
@@ -662,5 +741,84 @@ public final class GraveCommand {
                 Argument.component("items", items),
                 Argument.component("xp", this.number(row.xp(), sender))));
         }
+    }
+
+    // ================================================================== grave history
+
+    /** {@code history <player> [page]}: every grave of the player, newest first, finished ones included. */
+    private int history(final CommandSender sender, final KnownPlayer player, final int page) {
+        if (!this.service.checkReadable(sender)) {
+            return 0;
+        }
+        this.service.storage().graves().countOfOwner(player.id())
+            .thenCombine(this.service.storage().graves().ofOwner(player.id(), page, PAGE_SIZE), (total, rows) -> {
+                Bukkit.getScheduler().runTask(this.plugin, () -> this.showHistory(sender, player, page, total, rows));
+                return null;
+            }).exceptionally(error -> {
+                Bukkit.getScheduler().runTask(this.plugin, () -> Texts.send(sender, Msg.of("ograves.staff.storage-error"), Sounds.ERROR));
+                return null;
+            });
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private void showHistory(final CommandSender sender, final KnownPlayer player, final int page, final long total,
+                             final List<GraveRecord> rows) {
+        if (rows.isEmpty()) {
+            Texts.send(sender, Msg.of(page <= 1 ? "ograves.history.empty" : "ograves.list.empty", Argument.string("player", player.name())),
+                null);
+            return;
+        }
+        final Locale locale = Texts.localeOf(sender);
+        final long pages = Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+        sender.sendMessage(Msg.of("ograves.history.header", Argument.string("player", player.name()),
+            Argument.component("page", this.number(page, sender)), Argument.component("pages", this.number(pages, sender)),
+            Argument.component("count", this.number(total, sender))));
+        final boolean mayRestore = Permissions.has(sender, Permissions.RESTORE);
+        for (final GraveRecord row : rows) {
+            // What a live grave holds now (it is loaded, so that is up to date), and a finished one held at death.
+            final Grave live = this.service.registry().byId(row.id());
+            List<ItemStack> stacks;
+            try {
+                stacks = live != null ? GraveItems.stacks(live.items())
+                    : GraveItems.stacks(GraveItems.decode(row.finished() ? row.snapshot() : row.contents()));
+            } catch (final IllegalArgumentException e) {
+                stacks = List.of();
+            }
+            final String state = HISTORY_STATES.contains(row.state()) ? row.state() : "removed";
+            Component status = Msg.of("ograves.history.state-" + state);
+            if (row.finished()) {
+                status = Msg.of("ograves.history.finished", Argument.component("state", status), Argument.string("player", row.finishedBy()),
+                    Argument.component("time", this.texts().time(row.finishedAt(), locale)));
+            }
+            Component actions = Component.empty();
+            if (mayRestore) {
+                actions = clickable("[" + plain(Msg.of("ograves.history.restore-button"), locale) + "]",
+                    ClickEvent.runCommand("/" + ROOT + " restore " + row.id()), "ograves.history.click-restore");
+            }
+            sender.sendMessage(Msg.of("ograves.history.entry",
+                Argument.component("id", Component.text(GraveArgument.shortId(row.id())).hoverEvent(HoverEvent.showText(Component.text(row.id().toString())))),
+                Argument.component("location", this.texts().location(new BlockPos(row.world(), row.x(), row.y(), row.z()), row.worldName())),
+                Argument.component("time", this.texts().time(row.createdAt(), locale)),
+                Argument.component("items", this.itemCount(stacks, sender)),
+                Argument.component("status", status),
+                Argument.component("actions", actions)));
+        }
+        final List<Component> nav = new ArrayList<>();
+        if (page > 1) {
+            nav.add(clickable(plain(Msg.of("ograves.common.previous-page"), locale),
+                ClickEvent.runCommand("/" + ROOT + " history " + player.name() + " " + (page - 1)), "ograves.common.click-to-run"));
+        }
+        if (page < pages) {
+            nav.add(clickable(plain(Msg.of("ograves.common.next-page"), locale),
+                ClickEvent.runCommand("/" + ROOT + " history " + player.name() + " " + (page + 1)), "ograves.common.click-to-run"));
+        }
+        if (!nav.isEmpty()) {
+            sender.sendMessage(Component.text("  ").append(Component.join(JoinConfiguration.separator(Component.text(" · ", Palette.SEPARATOR)), nav)));
+        }
+    }
+
+    /** The text of a translatable component in {@code locale}, for labels that become part of a clickable text. */
+    private static String plain(final Component component, final Locale locale) {
+        return PlainTextComponentSerializer.plainText().serialize(GlobalTranslator.render(component, locale));
     }
 }

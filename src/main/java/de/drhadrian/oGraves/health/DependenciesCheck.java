@@ -10,9 +10,10 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * The libraries the storage backends need. oGraves needs no other plugin (CoreProtect is optional, see IntegrationsCheck); the SQLite and MySQL
- * drivers come with Paper and HikariCP is downloaded by Paper (plugin.yml {@code libraries}). Only
- * what the active storage type needs is required; the rest is only used by {@code storage migrate}.
+ * The libraries the storage backends need, plus the optional plugins in use (CoreProtect). The SQLite
+ * and MySQL drivers come with Paper and HikariCP is downloaded by Paper (plugin.yml {@code libraries}).
+ * Only what the active storage type needs is required; the rest is only used by {@code storage migrate}.
+ * A missing optional plugin is no problem.
  */
 public final class DependenciesCheck implements HealthCheck {
 
@@ -29,16 +30,25 @@ public final class DependenciesCheck implements HealthCheck {
     private final ClassLoader loader;
     private final Supplier<StorageType> activeType;
     private final List<Library> libraries;
+    private final Supplier<List<String>> plugins;
 
-    public DependenciesCheck(final String namespace, final ClassLoader loader, final Supplier<StorageType> activeType) {
-        this(namespace, loader, activeType, LIBRARIES);
+    /** @param plugins the optional plugins that are installed, with their version (e.g. "CoreProtect 24.1") */
+    public DependenciesCheck(final String namespace, final ClassLoader loader, final Supplier<StorageType> activeType,
+                             final Supplier<List<String>> plugins) {
+        this(namespace, loader, activeType, LIBRARIES, plugins);
     }
 
     DependenciesCheck(final String namespace, final ClassLoader loader, final Supplier<StorageType> activeType, final List<Library> libraries) {
+        this(namespace, loader, activeType, libraries, List::of);
+    }
+
+    DependenciesCheck(final String namespace, final ClassLoader loader, final Supplier<StorageType> activeType, final List<Library> libraries,
+                      final Supplier<List<String>> plugins) {
         this.namespace = namespace;
         this.loader = loader;
         this.activeType = activeType;
         this.libraries = libraries;
+        this.plugins = plugins;
     }
 
     @Override
@@ -63,6 +73,7 @@ public final class DependenciesCheck implements HealthCheck {
                 missingOptional.add(library.name());
             }
         }
+        present.addAll(this.plugins.get());
         final Component value = present.isEmpty()
             ? Component.translatable(this.namespace + ".status.dependencies-none")
             : Component.text(String.join(", ", present));

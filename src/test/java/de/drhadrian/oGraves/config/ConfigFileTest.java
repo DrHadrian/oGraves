@@ -59,7 +59,7 @@ class ConfigFileTest {
     void missingSettingsAreAddedWithTheirCommentAndValuesStay() throws Exception {
         this.write("""
             # my own note
-            config-version: 1
+            config-version: 2
             prefix-name: Markt # inline
             expiry:
               minutes: 60
@@ -115,7 +115,7 @@ class ConfigFileTest {
 
     @Test
     void newerFileIsReadButReported() throws Exception {
-        this.write(ConfigDefaultsTest.bundled().replace("config-version: 1", "config-version: 7"));
+        this.write(ConfigDefaultsTest.bundled().replace("config-version: " + ConfigFile.CURRENT_VERSION, "config-version: 7"));
         final ConfigFile.Result result = this.update();
         assertTrue(result.readable());
         assertEquals(ConfigProblem.Kind.NEWER, result.problems().getFirst().kind());
@@ -124,10 +124,44 @@ class ConfigFileTest {
 
     @Test
     void invalidVersionIsReportedAndNotMigrated() throws Exception {
-        this.write(ConfigDefaultsTest.bundled().replace("config-version: 1", "config-version: latest"));
+        this.write(ConfigDefaultsTest.bundled().replace("config-version: " + ConfigFile.CURRENT_VERSION, "config-version: latest"));
         final ConfigFile.Result result = this.update();
         assertEquals(ConfigProblem.Kind.INVALID, result.problems().getFirst().kind());
         assertNull(result.backup());
+    }
+
+    /** A 1.0/1.1 file: integrations.coreprotect becomes logging.coreprotect, the other logging options are added. */
+    @Test
+    void version1MovesTheCoreProtectSwitchIntoLogging() throws Exception {
+        this.write("""
+            config-version: 1
+            prefix-name: Gräber
+            integrations:
+              # Log the tombstone blocks in CoreProtect
+              coreprotect: false
+            """);
+        final ConfigFile.Result result = this.update();
+        assertTrue(result.readable());
+        assertNotNull(result.backup(), "backed up before the update");
+        assertEquals(List.of(), result.problems(), "integrations is not reported as unknown: it was migrated");
+        final YamlConfiguration yaml = this.yaml();
+        assertEquals(2, yaml.getInt(ConfigFile.VERSION_KEY));
+        assertFalse(yaml.contains("integrations"));
+        assertFalse(yaml.getBoolean("logging.coreprotect", true), "the admin's choice is kept");
+        assertTrue(yaml.getBoolean("logging.files"));
+        assertTrue(yaml.getBoolean("logging.history"));
+        assertEquals(0, yaml.getInt("logging.keep-days", -1));
+        assertEquals("Gräber", yaml.getString("prefix-name"));
+        assertTrue(this.read().contains("# Log graves to CoreProtect when it is installed"), "the new comments come along:\n" + this.read());
+    }
+
+    @Test
+    void version1WithoutTheCoreProtectSwitchGetsTheDefaults() throws Exception {
+        this.write("config-version: 1\nprefix-name: Gräber\n");
+        this.update();
+        final YamlConfiguration yaml = this.yaml();
+        assertTrue(yaml.getBoolean("logging.coreprotect"));
+        assertFalse(yaml.contains("integrations"));
     }
 
     /** A hand-made file without config-version: backed up, stamped with the current version, values kept. */

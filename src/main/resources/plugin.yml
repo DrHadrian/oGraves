@@ -73,6 +73,9 @@ permissions:
   ograves.admin.log:
     description: "Use /grave log (who took what from whose grave)."
     default: false
+  ograves.admin.history:
+    description: "Use /grave history (all graves of a player, also emptied, restored and removed ones)."
+    default: false
   ograves.command.*:
     description: "All player commands and actions."
     default: false
@@ -99,6 +102,7 @@ permissions:
       ograves.admin.remove: true
       ograves.admin.purge: true
       ograves.admin.log: true
+      ograves.admin.history: true
   ograves.*:
     description: "Everything in oGraves."
     default: false

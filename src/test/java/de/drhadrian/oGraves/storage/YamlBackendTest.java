@@ -37,7 +37,7 @@ class YamlBackendTest {
             backend.graves().save(TestStorage.grave()).join();
         }
         final YamlConfiguration meta = YamlConfiguration.loadConfiguration(this.data("meta.yml"));
-        assertEquals(1, meta.getInt("format-version"));
+        assertEquals(2, meta.getInt("format-version"));
         final YamlConfiguration graves = YamlConfiguration.loadConfiguration(this.data("graves.yml"));
         assertEquals(1, graves.getKeys(false).size());
         final String id = graves.getKeys(false).iterator().next();

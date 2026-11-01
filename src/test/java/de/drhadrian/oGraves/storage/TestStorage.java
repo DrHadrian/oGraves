@@ -106,14 +106,24 @@ public final class TestStorage {
         return new GraveRecord(UUID.randomUUID(), UUID.randomUUID(), "Stéve_1", UUID.randomUUID(), "wörld nether", 10, -63, -5,
             "wall", "minecraft:stone_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=none]",
             "minecraft:water[level=0]", "minecraft:air", new byte[]{1, 2, 3, 0, -1}, 37, 1_700_000_000_000L, 1_700_010_800_000L,
-            "active", true, false, UUID.randomUUID() + "=Alex;" + UUID.randomUUID() + "=Bob");
+            "active", true, false, UUID.randomUUID() + "=Alex;" + UUID.randomUUID() + "=Bob",
+            new byte[]{1, 2, 3, 0, -1, 4}, 40, 0L, "", null);
     }
 
     /** An expired grave without trusted players, no xp and empty item data. */
     public static GraveRecord expiredGrave() {
         return new GraveRecord(UUID.randomUUID(), UUID.randomUUID(), "Alex", UUID.randomUUID(), "world", 0, 64, 0,
             "slab", "minecraft:stone_brick_slab[type=top,waterlogged=false]", "minecraft:stone", "minecraft:grass_block[snowy=false]",
-            new byte[]{1, 0, 0, 0, 0}, 0, 1L, 2L, "expired", false, true, "");
+            new byte[]{1, 0, 0, 0, 0}, 0, 1L, 2L, "expired", false, true, "",
+            new byte[]{1, 0, 0, 0, 0}, 0, 0L, "", null);
+    }
+
+    /** A grave looted by a player: finished, with who did it and when, and a snapshot that differs from its (empty) contents. */
+    public static GraveRecord lootedGrave(final UUID owner, final long createdAt) {
+        return new GraveRecord(UUID.randomUUID(), owner, "Owner", UUID.randomUUID(), "world", 3, 70, -9,
+            "headstone", "minecraft:barrier[waterlogged=false]", "minecraft:air", "minecraft:air",
+            new byte[]{1, 0, 0, 0, 0}, 0, createdAt, createdAt + 10_800_000L, "looted", false, false, "",
+            new byte[]{1, 9, 9}, 12, createdAt + 60_000L, "Lööter", UUID.randomUUID());
     }
 
     public static LootRecord loot(final UUID owner, final UUID looter, final long time) {

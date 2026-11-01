@@ -39,10 +39,12 @@ public final class Permissions {
     /** {@code /grave purge} and {@code /grave cleanup}. */
     public static final String PURGE = "ograves.admin.purge";
     public static final String LOG = "ograves.admin.log";
+    /** {@code /grave history}: all graves of a player, also emptied, restored and removed ones. */
+    public static final String HISTORY = "ograves.admin.history";
 
     /** Every concrete command/admin permission (no wildcards). */
     public static final List<String> ALL = List.of(HELP, INFO, LOOT, LIST, TRUST,
-        VERSION, RELOAD, STATUS, STORAGE, INSPECT, LIST_OTHERS, TP, OPEN, RESTORE, EXTEND, REMOVE, PURGE, LOG);
+        VERSION, RELOAD, STATUS, STORAGE, INSPECT, LIST_OTHERS, TP, OPEN, RESTORE, EXTEND, REMOVE, PURGE, LOG, HISTORY);
 
     private Permissions() {
     }

@@ -33,7 +33,10 @@ import java.util.Locale;
  * @param notifyExpired     tell the owner when a grave expired
  * @param notifyRestored    tell the owner when staff gave the items back
  * @param lootParticles     a small soul particle puff when a grave is looted
- * @param coreProtect       log tombstone blocks in CoreProtect (if installed)
+ * @param logCoreProtect    {@code logging.coreprotect}: log graves to CoreProtect (if installed)
+ * @param logFiles          {@code logging.files}: one line per action in logs/YYYY-MM-DD.log
+ * @param logHistory        {@code logging.history}: keep the loot history and finished graves
+ * @param keepDays          {@code logging.keep-days}: delete log files, loot entries and finished graves older than this; 0 keeps them
  * @param problems          invalid values found while loading, for the status check
  */
 public record PluginConfig(
@@ -52,7 +55,10 @@ public record PluginConfig(
     boolean notifyExpired,
     boolean notifyRestored,
     boolean lootParticles,
-    boolean coreProtect,
+    boolean logCoreProtect,
+    boolean logFiles,
+    boolean logHistory,
+    int keepDays,
     List<ConfigProblem> problems
 ) {
 
@@ -137,7 +143,10 @@ public record PluginConfig(
             r.bool("notifications.expired", true),
             r.bool("notifications.restored", true),
             r.bool("effects.loot-particles", true),
-            r.bool("integrations.coreprotect", true),
+            r.bool("logging.coreprotect", true),
+            r.bool("logging.files", true),
+            r.bool("logging.history", true),
+            r.integer("logging.keep-days", 0, 0, 36_500),
             r.problems());
     }
 

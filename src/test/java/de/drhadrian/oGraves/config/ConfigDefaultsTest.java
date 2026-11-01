@@ -67,7 +67,8 @@ class ConfigDefaultsTest extends PluginTestBase {
         assertTrue(config.showText());
         assertTrue(config.notifyLooted() && config.notifyExpiring() && config.notifyExpired() && config.notifyRestored());
         assertTrue(config.lootParticles());
-        assertTrue(config.coreProtect());
+        assertTrue(config.logCoreProtect() && config.logFiles() && config.logHistory());
+        assertEquals(0, config.keepDays(), "kept forever");
         assertEquals(StorageType.SQLITE, StorageSettings.load(yaml(), new File("build/tmp"), new RecordingLogger().logger()).type());
         assertEquals("ograves_", StorageSettings.load(yaml(), new File("build/tmp"), new RecordingLogger().logger()).mysql().tablePrefix());
     }

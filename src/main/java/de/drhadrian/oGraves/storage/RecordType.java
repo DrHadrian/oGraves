@@ -19,7 +19,7 @@ public final class RecordType<R> {
     public static final RecordType<GraveRecord> GRAVES = new RecordType<>("graves", r -> r.id().toString(), r -> join(
         r.id(), r.owner(), r.ownerName(), r.world(), r.worldName(), r.x(), r.y(), r.z(), r.style(), r.placedBase(),
         r.originalBase(), r.originalHead(), b64(r.contents()), r.xp(), r.createdAt(), r.expiresAt(), r.state(), r.placed(),
-        r.warned(), r.trusted()));
+        r.warned(), r.trusted(), b64(r.snapshot()), r.snapshotXp(), r.finishedAt(), r.finishedBy(), r.finishedById()));
 
     public static final RecordType<LootRecord> LOOTS = new RecordType<>("loot log entries", r -> Long.toString(r.id()), r -> join(
         r.id(), r.graveId(), r.time(), r.looter(), r.looterName(), r.owner(), r.ownerName(), r.kind(), b64(r.items()),

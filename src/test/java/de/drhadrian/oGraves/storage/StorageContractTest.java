@@ -53,7 +53,7 @@ class StorageContractTest {
             backend.graves().save(grave);
             final GraveRecord changed = new GraveRecord(grave.id(), grave.owner(), "Renamed", grave.world(), grave.worldName(), grave.x(),
                 grave.y(), grave.z(), grave.style(), grave.placedBase(), grave.originalBase(), grave.originalHead(), new byte[]{9},
-                0, grave.createdAt(), grave.expiresAt() + 1, "expired", false, true, "");
+                0, grave.createdAt(), grave.expiresAt() + 1, "expired", false, true, "", grave.snapshot(), grave.snapshotXp(), 0L, "", null);
             backend.graves().save(changed);
             final List<GraveRecord> loaded = backend.graves().findAll().join();
             assertEquals(1, loaded.size());

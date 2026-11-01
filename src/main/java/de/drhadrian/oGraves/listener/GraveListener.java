@@ -56,6 +56,7 @@ public final class GraveListener implements Listener {
             final Player player = event.getPlayer();
             this.service.logger().error("Could not create a grave for " + player.getName() + " (" + player.getUniqueId() + ") at "
                 + player.getLocation() + "; their items drop as usual", e);
+            this.service.notCreated(player, event.getDrops(), "error");
         }
     }
 

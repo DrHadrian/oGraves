@@ -9,7 +9,7 @@
 
 # Layout version of this file. Don't change it: the plugin uses it to update older files
 # (after a backup to plugins/oGraves/backups/).
-config-version: 1
+config-version: 2
 
 # Name shown in the chat prefix, e.g. "Graves » Your items are in a grave at ..." (plain text, 1-32 characters).
 prefix-name: Graves
@@ -93,7 +93,20 @@ effects:
   # A small puff of soul particles when a grave is looted.
   loot-particles: true
 
-integrations:
-  # Log the tombstone blocks in CoreProtect (as user #ograves) if CoreProtect is installed, so rollbacks
-  # don't destroy or duplicate graves.
+logging:
+  # Log graves to CoreProtect when it is installed (/co lookup): tombstones built (as the player who
+  # died) and taken away (as whoever emptied, restored or removed them, #oGraves when they expired),
+  # and looting (shown as a click on the grave; the items are in the log files and /grave log).
+  # Rollbacks then know the tombstone blocks and don't destroy or duplicate graves.
+  # Ignored when CoreProtect isn't installed.
   coreprotect: true
+  # Write one line per action (grave created, looted, expired, restored, removed, ...) to
+  # plugins/oGraves/logs/YYYY-MM-DD.log, a new file every day.
+  files: true
+  # Keep the grave history: who took what (/grave log), and graves after they were emptied, restored
+  # or removed, with what was in them at death (/grave history, restorable by staff).
+  # false: nothing new is kept and finished graves are deleted right away (what is stored stays).
+  history: true
+  # Delete log files, loot entries and finished graves older than this many days, checked once a day.
+  # Open and expired graves are never deleted by this. 0 keeps everything. 0-36500.
+  keep-days: 0

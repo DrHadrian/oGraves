@@ -1,9 +1,9 @@
 package de.drhadrian.oGraves.health;
 
 import de.drhadrian.oGraves.command.Permissions;
-import de.drhadrian.oGraves.grave.CoreProtectHook;
 import de.drhadrian.oGraves.grave.Grave;
 import de.drhadrian.oGraves.grave.GraveService;
+import de.drhadrian.oGraves.log.BlockLogs;
 import de.drhadrian.oGraves.storage.StorageManager;
 import de.drhadrian.oGraves.support.PluginTestBase;
 import de.drhadrian.oGraves.support.RecordingLogger;
@@ -77,13 +77,34 @@ class HealthChecksTest extends PluginTestBase {
     }
 
     @Test
-    void integrationsWithoutCoreProtectAreFine() {
-        final CoreProtectHook hook = new CoreProtectHook(new RecordingLogger().logger());
-        hook.connect(this.server.getPluginManager(), true);
-        assertEquals(CoreProtectHook.State.ABSENT, hook.state());
-        final HealthCheck.Result result = new IntegrationsCheck("ograves", hook).run();
+    void loggingWithoutCoreProtectIsFine() {
+        final BlockLogs.Resolved none = BlockLogs.resolve(this.server, true, new RecordingLogger().logger());
+        assertEquals(BlockLogs.State.MISSING, none.state());
+        final HealthCheck.Result result = new LoggingCheck("ograves", () -> none, () -> this.service().config()).run();
         assertEquals(HealthCheck.State.OK, result.state());
-        assertEquals("CoreProtect not installed", plain(result.value()));
+        assertEquals("CoreProtect not installed · log files · grave history · kept forever", plain(result.value()));
+    }
+
+    @Test
+    void loggingShowsWhatIsTurnedOff() {
+        this.plugin.getConfig().set("logging.coreprotect", false);
+        this.plugin.getConfig().set("logging.files", false);
+        this.plugin.getConfig().set("logging.history", false);
+        this.plugin.getConfig().set("logging.keep-days", 30);
+        this.plugin.saveConfig();
+        this.plugin.reload();
+        final BlockLogs.Resolved off = BlockLogs.resolve(this.server, false, new RecordingLogger().logger());
+        final HealthCheck.Result result = new LoggingCheck("ograves", () -> off, () -> this.service().config()).run();
+        assertEquals(HealthCheck.State.OK, result.state());
+        assertEquals("CoreProtect turned off (logging.coreprotect) · no log files · no grave history · kept 30 days", plain(result.value()));
+    }
+
+    @Test
+    void anUnusableCoreProtectIsAWarning() {
+        final BlockLogs.Resolved old = new BlockLogs.Resolved(de.drhadrian.oGraves.log.BlockLog.NONE, BlockLogs.State.TOO_OLD, "22.0", 9);
+        final HealthCheck.Result result = new LoggingCheck("ograves", () -> old, () -> this.service().config()).run();
+        assertEquals(HealthCheck.State.WARN, result.state());
+        assertTrue(plain(result.reason()).contains("API 9, needs 12 or newer"), plain(result.reason()));
     }
 
     @Test

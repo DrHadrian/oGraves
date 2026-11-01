@@ -3,15 +3,24 @@ plugins {
     id("xyz.jpenilla.run-paper") version "3.1.0"
 }
 
+// CI builds carry the commit, e.g. 1.2.0+b23e7e6, so /grave version shows which build runs.
+providers.environmentVariable("GITHUB_SHA").orNull?.let { sha -> version = "$version+${sha.take(7)}" }
+
 repositories {
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
+    // CoreProtect (optional): only its API, for logging graves.
+    maven("https://maven.playpro.com") {
+        content { includeGroup("net.coreprotect") }
+    }
 }
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
     // MySQL/MariaDB connection pool. Not shaded: Paper downloads it from plugin.yml "libraries".
     compileOnly("com.zaxxer:HikariCP:7.0.2")
+    // Optional soft dependency, never shaded; oGraves runs without it (see README "Logging").
+    compileOnly("net.coreprotect:coreprotect:24.1") { isTransitive = false }
 
     // Tests: JUnit 5 + MockBukkit (a simulated Paper 26.3 server).
     testImplementation("io.papermc.paper:paper-api:26.3.build.+")

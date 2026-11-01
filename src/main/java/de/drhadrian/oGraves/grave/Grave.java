@@ -33,6 +33,9 @@ public final class Grave {
     /** The stored item data when it couldn't be read; kept unchanged so nothing is lost. */
     private byte @Nullable [] unreadableContents;
     private int xp;
+    /** The items and experience when the player died; never changed afterwards. */
+    private byte[] snapshot = new byte[0];
+    private int snapshotXp;
     private long expiresAt;
     private GraveState state;
     private boolean placed;
@@ -223,10 +226,34 @@ public final class Grave {
     // ------------------------------------------------------------------ storage
 
     public GraveRecord record() {
+        return this.record(this.state, 0L, "", null);
+    }
+
+    /**
+     * The record of this grave once it is finished ({@code state} looted, restored or removed by
+     * {@code by} at {@code at}): what is in it now, and the snapshot from the death.
+     */
+    public GraveRecord record(final GraveState recordState, final long at, final String by, final @Nullable UUID byId) {
         final byte[] contents = this.unreadableContents != null ? this.unreadableContents : GraveItems.encode(this.items);
         return new GraveRecord(this.id, this.owner, this.ownerName, this.base.world(), this.worldName, this.base.x(), this.base.y(),
             this.base.z(), this.style.id(), this.placedBase, this.originalBase, this.originalHead, contents, this.xp, this.createdAt,
-            this.expiresAt, this.state.id(), this.placed, this.warned, encodeTrusted(this.trusted));
+            this.expiresAt, recordState.id(), this.placed, this.warned, encodeTrusted(this.trusted), this.snapshot, this.snapshotXp,
+            at, by, byId);
+    }
+
+    /** What was in the grave when the player died (encoded by {@link GraveItems}), and the experience. */
+    public byte[] snapshot() {
+        return this.snapshot;
+    }
+
+    public int snapshotXp() {
+        return this.snapshotXp;
+    }
+
+    /** Set once, when the grave is created or loaded. */
+    public void snapshot(final byte[] items, final int experience) {
+        this.snapshot = items.clone();
+        this.snapshotXp = experience;
     }
 
     /** {@code uuid=name;uuid=name}. Player names never contain {@code =} or {@code ;}. */

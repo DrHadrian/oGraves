@@ -34,7 +34,7 @@ import java.util.List;
 public final class ConfigFile {
 
     /** The layout version of the bundled config.yml. Raise it with every change that needs a migration step. */
-    public static final int CURRENT_VERSION = 1;
+    public static final int CURRENT_VERSION = 2;
     public static final String VERSION_KEY = "config-version";
     private static final String NAME = "config.yml";
     /** Free-form driver options; their names are not settings of the plugin. */
@@ -176,13 +176,28 @@ public final class ConfigFile {
     // ------------------------------------------------------------------ migration steps
 
     /**
-     * Migrates the layout from {@code from} to {@code from + 1}. Version 1 is the first layout, so
-     * there are no steps yet: a file without {@value #VERSION_KEY} (hand-made or copied from the
-     * README) only gets the version stamp and any missing settings. Add one branch per future layout
-     * change here, with a test using a real old file.
+     * Migrates the layout from {@code from} to {@code from + 1}. Version 1 is the first layout: a file
+     * without {@value #VERSION_KEY} (hand-made or copied from the README) is treated as version 1.
+     * Every step has a test using a real old file.
      */
     private void migrate(final int from, final YamlConfiguration yaml, final YamlConfiguration defaults) {
-        // no layout changes yet
+        if (from == 1) {
+            this.from1(yaml, defaults);
+        }
+    }
+
+    /**
+     * 1 → 2 (oGraves 1.2.0): {@code integrations.coreprotect} became {@code logging.coreprotect}, next
+     * to the new {@code logging} options (those are filled in with their defaults afterwards).
+     */
+    private void from1(final YamlConfiguration yaml, final YamlConfiguration defaults) {
+        final Object coreProtect = yaml.get("integrations.coreprotect");
+        yaml.set("integrations", null);
+        if (coreProtect != null) {
+            yaml.set("logging.coreprotect", coreProtect);
+            copyComments(defaults, yaml, "logging");
+            copyComments(defaults, yaml, "logging.coreprotect");
+        }
     }
 
     // ------------------------------------------------------------------ helpers

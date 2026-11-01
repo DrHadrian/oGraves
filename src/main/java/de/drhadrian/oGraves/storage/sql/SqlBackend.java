@@ -37,11 +37,14 @@ import java.util.concurrent.CompletableFuture;
 public final class SqlBackend implements StorageBackend {
 
     /** Current schema version, stored in the meta table. */
-    public static final int SCHEMA_VERSION = 1;
+    public static final int SCHEMA_VERSION = 2;
 
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final String GRAVE_COLUMNS = "id, owner, owner_name, world, world_name, x, y, z, style, placed_base, original_base, "
-        + "original_head, contents, xp, created_at, expires_at, state, placed, warned, trusted";
+        + "original_head, contents, xp, created_at, expires_at, state, placed, warned, trusted, snapshot, snapshot_xp, finished_at, "
+        + "finished_by, finished_by_uuid";
+    /** States of graves that are only history (see GraveRecord.FINISHED), for SQL. */
+    private static final String FINISHED_STATES = "('looted', 'restored', 'removed')";
     private static final String LOOT_COLUMNS = "grave_id, time, looter, looter_name, owner, owner_name, kind, items, item_count, xp, "
         + "world, x, y, z";
 
@@ -130,6 +133,8 @@ public final class SqlBackend implements StorageBackend {
 
     // Schema versions:
     // v1  graves, loot_log, notifications and meta tables (first release)
+    // v2  graves keep their contents at death (snapshot, snapshot_xp) and who finished them when
+    //     (finished_at, finished_by, finished_by_uuid); finished graves stay as history; index by owner
 
     private void ensureSchema(final Connection c) throws SQLException, StorageException {
         final int found = this.detectVersion(c);
@@ -140,6 +145,9 @@ public final class SqlBackend implements StorageBackend {
         if (this.readOnly) {
             if (found < 0) {
                 this.missing = true;
+            } else if (found < SCHEMA_VERSION) {
+                throw new StorageException(this.type.displayName() + " still uses the old schema version " + found
+                    + ". Start oGraves once with this storage type so it upgrades it, then try again.");
             }
             this.version = SCHEMA_VERSION;
             return;
@@ -151,13 +159,102 @@ public final class SqlBackend implements StorageBackend {
             this.logger.info("Created new " + this.type.displayName() + " storage (schema version " + SCHEMA_VERSION + ").");
             return;
         }
-        // found == SCHEMA_VERSION. Future upgrades go here: back up first (backupNow), then change
-        // the schema inside a transaction where the dialect allows it, then write the new version.
-        this.createTables(c); // adds tables that might have been dropped by hand
-        if (!this.versionStored(c)) {
+        if (found == SCHEMA_VERSION) {
+            this.createTables(c); // adds tables that might have been dropped by hand
+            if (!this.versionStored(c)) {
+                this.writeVersion(c);
+            }
+            this.version = SCHEMA_VERSION;
+            return;
+        }
+        this.logger.info(this.type.displayName() + " schema version " + found + " is older than " + SCHEMA_VERSION + ", upgrading.");
+        this.backupNow(c, "schema-v" + found);
+        final boolean transactional = this.dialect.transactionalSchemaChanges();
+        if (transactional) {
+            c.setAutoCommit(false);
+        }
+        try {
+            this.createTables(c);
+            this.upgradeToV2(c);
             this.writeVersion(c);
+            if (transactional) {
+                c.commit();
+            }
+        } catch (final SQLException | RuntimeException e) {
+            if (transactional) {
+                c.rollback();
+                this.logger.error("Schema upgrade failed and was rolled back. The backup is in the backups folder.");
+            } else {
+                this.logger.error("Schema upgrade failed. The backup tables (suffix _bak_...) hold the old data.");
+            }
+            throw e;
+        } finally {
+            if (transactional) {
+                c.setAutoCommit(true);
+            }
         }
         this.version = SCHEMA_VERSION;
+        this.logger.info(this.type.displayName() + " schema upgraded from version " + found + " to " + SCHEMA_VERSION + ".");
+    }
+
+    /** v1 → v2: the new grave columns; every grave's snapshot is what it holds now (the best there is). */
+    private void upgradeToV2(final Connection c) throws SQLException {
+        final SqlDialect d = this.dialect;
+        final List<String> statements = new ArrayList<>();
+        if (!this.columnExists(c, this.graves, "snapshot")) {
+            statements.add("ALTER TABLE " + this.graves + " ADD COLUMN snapshot " + d.blobType());
+            statements.add("UPDATE " + this.graves + " SET snapshot = contents");
+        }
+        if (!this.columnExists(c, this.graves, "snapshot_xp")) {
+            statements.add("ALTER TABLE " + this.graves + " ADD COLUMN snapshot_xp INTEGER NOT NULL DEFAULT 0");
+            statements.add("UPDATE " + this.graves + " SET snapshot_xp = xp");
+        }
+        if (!this.columnExists(c, this.graves, "finished_at")) {
+            statements.add("ALTER TABLE " + this.graves + " ADD COLUMN finished_at BIGINT NOT NULL DEFAULT 0");
+        }
+        if (!this.columnExists(c, this.graves, "finished_by")) {
+            statements.add("ALTER TABLE " + this.graves + " ADD COLUMN finished_by " + d.nameType() + " NOT NULL DEFAULT ''");
+        }
+        if (!this.columnExists(c, this.graves, "finished_by_uuid")) {
+            statements.add("ALTER TABLE " + this.graves + " ADD COLUMN finished_by_uuid " + d.uuidType());
+        }
+        // MySQL creates indexes inside CREATE TABLE, so an existing table gets it here (SQLite: createTables).
+        if (!this.indexExists(c, this.graves, "idx_graves_owner")) {
+            statements.add("CREATE INDEX " + (this.type == StorageType.SQLITE ? this.prefix() : "") + "idx_graves_owner ON "
+                + this.graves + " (owner, created_at)");
+        }
+        try (Statement st = c.createStatement()) {
+            for (final String sql : statements) {
+                st.execute(sql);
+            }
+        }
+    }
+
+    private String prefix() {
+        return this.graves.substring(0, this.graves.length() - "graves".length());
+    }
+
+    private boolean indexExists(final Connection c, final String table, final String suffix) throws SQLException {
+        try (ResultSet rs = c.getMetaData().getIndexInfo(c.getCatalog(), null, table, false, false)) {
+            while (rs.next()) {
+                final String name = rs.getString("INDEX_NAME");
+                if (name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(suffix)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private boolean columnExists(final Connection c, final String table, final String column) throws SQLException {
+        try (ResultSet rs = c.getMetaData().getColumns(c.getCatalog(), null, table, null)) {
+            while (rs.next()) {
+                if (rs.getString("COLUMN_NAME").equalsIgnoreCase(column)) {
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     /** -1 = nothing there yet, otherwise the schema version. */
@@ -213,14 +310,17 @@ public final class SqlBackend implements StorageBackend {
         final String uuid = d.uuidType();
         final String name = d.nameType();
         final String blob = d.blobType();
-        final String prefix = this.graves.substring(0, this.graves.length() - "graves".length());
+        final String prefix = this.prefix();
         final List<String> statements = new ArrayList<>();
         statements.add("CREATE TABLE IF NOT EXISTS " + this.graves + " ("
             + "id " + uuid + " PRIMARY KEY, owner " + uuid + " NOT NULL, owner_name " + name + " NOT NULL, "
             + "world " + uuid + " NOT NULL, world_name TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, "
             + "style " + name + " NOT NULL, placed_base TEXT NOT NULL, original_base TEXT NOT NULL, original_head TEXT NOT NULL, "
             + "contents " + blob + " NOT NULL, xp INTEGER NOT NULL, created_at BIGINT NOT NULL, expires_at BIGINT NOT NULL, "
-            + "state " + name + " NOT NULL, placed INTEGER NOT NULL, warned INTEGER NOT NULL, trusted TEXT NOT NULL"
+            + "state " + name + " NOT NULL, placed INTEGER NOT NULL, warned INTEGER NOT NULL, trusted TEXT NOT NULL, "
+            + "snapshot " + blob + ", snapshot_xp INTEGER NOT NULL DEFAULT 0, finished_at BIGINT NOT NULL DEFAULT 0, "
+            + "finished_by " + name + " NOT NULL DEFAULT '', finished_by_uuid " + uuid
+            + d.inlineIndex("idx_graves_owner", "owner, created_at")
             + ")" + d.tableOptions());
         statements.add("CREATE TABLE IF NOT EXISTS " + this.loots + " ("
             + "id " + d.autoIdColumn() + ", grave_id " + uuid + " NOT NULL, time BIGINT NOT NULL, "
@@ -233,6 +333,7 @@ public final class SqlBackend implements StorageBackend {
             + "id " + d.autoIdColumn() + ", player " + uuid + " NOT NULL, message TEXT NOT NULL, created_at BIGINT NOT NULL"
             + d.inlineIndex("idx_notify_player", "player")
             + ")" + d.tableOptions());
+        statements.addAll(d.separateIndex(prefix + "idx_graves_owner", this.graves, "owner, created_at"));
         statements.addAll(d.separateIndex(prefix + "idx_loot_owner", this.loots, "owner, id"));
         statements.addAll(d.separateIndex(prefix + "idx_loot_looter", this.loots, "looter, id"));
         statements.addAll(d.separateIndex(prefix + "idx_notify_player", this.notifications, "player"));
@@ -407,12 +508,41 @@ public final class SqlBackend implements StorageBackend {
             UUID.fromString(rs.getString("world")), rs.getString("world_name"), rs.getInt("x"), rs.getInt("y"), rs.getInt("z"),
             rs.getString("style"), rs.getString("placed_base"), rs.getString("original_base"), rs.getString("original_head"),
             rs.getBytes("contents"), rs.getInt("xp"), rs.getLong("created_at"), rs.getLong("expires_at"), rs.getString("state"),
-            rs.getInt("placed") != 0, rs.getInt("warned") != 0, rs.getString("trusted"));
+            rs.getInt("placed") != 0, rs.getInt("warned") != 0, rs.getString("trusted"),
+            snapshotOf(rs), rs.getInt("snapshot_xp"), rs.getLong("finished_at"), rs.getString("finished_by"), uuidOrNull(rs.getString("finished_by_uuid")));
+    }
+
+    /** Rows from before schema 2 got their snapshot in the upgrade; a row written by hand without one falls back to its contents. */
+    private static byte[] snapshotOf(final ResultSet rs) throws SQLException {
+        final byte[] snapshot = rs.getBytes("snapshot");
+        return snapshot != null ? snapshot : rs.getBytes("contents");
+    }
+
+    private static @Nullable UUID uuidOrNull(final @Nullable String raw) {
+        return raw == null || raw.isEmpty() ? null : UUID.fromString(raw);
+    }
+
+    /** Runs the query; one broken row must not stop the others from loading (it is skipped with a warning). */
+    private List<GraveRecord> readGraves(final PreparedStatement ps, final boolean skipBroken) throws SQLException {
+        final List<GraveRecord> out = new ArrayList<>();
+        try (ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                try {
+                    out.add(readGrave(rs));
+                } catch (final RuntimeException e) {
+                    if (!skipBroken) {
+                        throw new SQLException("Unreadable grave row '" + rs.getString("id") + "': " + e.getMessage(), e);
+                    }
+                    this.logger.warn("Skipping unreadable grave row '" + rs.getString("id") + "': " + e.getMessage());
+                }
+            }
+        }
+        return out;
     }
 
     private String graveUpsert() {
         return this.dialect.upsert() + " " + this.graves + " (" + GRAVE_COLUMNS + ")"
-            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
     }
 
     private static void bindGrave(final PreparedStatement ps, final GraveRecord r) throws SQLException {
@@ -436,7 +566,16 @@ public final class SqlBackend implements StorageBackend {
         ps.setString(i++, r.state());
         ps.setInt(i++, r.placed() ? 1 : 0);
         ps.setInt(i++, r.warned() ? 1 : 0);
-        ps.setString(i, r.trusted());
+        ps.setString(i++, r.trusted());
+        ps.setBytes(i++, r.snapshot());
+        ps.setInt(i++, r.snapshotXp());
+        ps.setLong(i++, r.finishedAt());
+        ps.setString(i++, r.finishedBy());
+        if (r.finishedById() == null) {
+            ps.setNull(i, java.sql.Types.VARCHAR);
+        } else {
+            ps.setString(i, r.finishedById().toString());
+        }
     }
 
     private static LootRecord readLoot(final ResultSet rs) throws SQLException {
@@ -498,18 +637,92 @@ public final class SqlBackend implements StorageBackend {
         @Override
         public CompletableFuture<List<GraveRecord>> findAll() {
             return SqlBackend.this.query("loading graves", List.of(), c -> {
-                final List<GraveRecord> out = new ArrayList<>();
-                try (PreparedStatement ps = c.prepareStatement("SELECT * FROM " + SqlBackend.this.graves); ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        try {
-                            out.add(readGrave(rs));
-                        } catch (final RuntimeException e) {
-                            // One broken row must not stop every other grave from loading.
-                            SqlBackend.this.logger.warn("Skipping unreadable grave row '" + rs.getString("id") + "': " + e.getMessage());
-                        }
+                try (PreparedStatement ps = c.prepareStatement("SELECT * FROM " + SqlBackend.this.graves)) {
+                    return SqlBackend.this.readGraves(ps, true);
+                }
+            });
+        }
+
+        @Override
+        public CompletableFuture<List<GraveRecord>> findLive() {
+            return SqlBackend.this.query("loading graves", List.of(), c -> {
+                try (PreparedStatement ps = c.prepareStatement("SELECT * FROM " + SqlBackend.this.graves
+                    + " WHERE state NOT IN " + FINISHED_STATES)) {
+                    return SqlBackend.this.readGraves(ps, true);
+                }
+            });
+        }
+
+        @Override
+        public CompletableFuture<@Nullable GraveRecord> find(final UUID graveId) {
+            return SqlBackend.this.query("reading grave " + graveId, null, c -> {
+                try (PreparedStatement ps = c.prepareStatement("SELECT * FROM " + SqlBackend.this.graves + " WHERE id = ?")) {
+                    ps.setString(1, graveId.toString());
+                    final List<GraveRecord> found = SqlBackend.this.readGraves(ps, false);
+                    return found.isEmpty() ? null : found.getFirst();
+                }
+            });
+        }
+
+        @Override
+        public CompletableFuture<List<GraveRecord>> ofOwner(final UUID owner, final int page, final int pageSize) {
+            return SqlBackend.this.query("reading the graves of " + owner, List.of(), c -> {
+                try (PreparedStatement ps = c.prepareStatement("SELECT * FROM " + SqlBackend.this.graves
+                    + " WHERE owner = ? ORDER BY created_at DESC, id LIMIT ? OFFSET ?")) {
+                    ps.setString(1, owner.toString());
+                    ps.setInt(2, pageSize);
+                    ps.setInt(3, Math.max(0, page - 1) * pageSize);
+                    return SqlBackend.this.readGraves(ps, true);
+                }
+            });
+        }
+
+        @Override
+        public CompletableFuture<Long> countOfOwner(final UUID owner) {
+            return SqlBackend.this.query("counting the graves of " + owner, 0L, c -> {
+                try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM " + SqlBackend.this.graves + " WHERE owner = ?")) {
+                    ps.setString(1, owner.toString());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        return rs.getLong(1);
                     }
                 }
-                return out;
+            });
+        }
+
+        @Override
+        public CompletableFuture<Integer> deleteFinishedBefore(final long time) {
+            return SqlBackend.this.thread.supply("deleting old finished graves", () -> {
+                SqlBackend.this.checkWritable();
+                return SqlBackend.this.missing ? 0 : SqlBackend.this.withConnection(c -> {
+                    // In batches, so a big history never holds a long lock.
+                    int total = 0;
+                    while (true) {
+                        final List<String> ids = new ArrayList<>();
+                        try (PreparedStatement ps = c.prepareStatement("SELECT id FROM " + SqlBackend.this.graves
+                            + " WHERE state IN " + FINISHED_STATES + " AND finished_at < ? LIMIT 500")) {
+                            ps.setLong(1, time);
+                            try (ResultSet rs = ps.executeQuery()) {
+                                while (rs.next()) {
+                                    ids.add(rs.getString(1));
+                                }
+                            }
+                        }
+                        if (ids.isEmpty()) {
+                            return total;
+                        }
+                        try (PreparedStatement ps = c.prepareStatement("DELETE FROM " + SqlBackend.this.graves
+                            + " WHERE id = ? AND state IN " + FINISHED_STATES)) {
+                            for (final String id : ids) {
+                                ps.setString(1, id);
+                                ps.addBatch();
+                            }
+                            for (final int deleted : ps.executeBatch()) {
+                                total += Math.max(0, deleted);
+                            }
+                        }
+                    }
+                });
             });
         }
 
@@ -575,6 +788,39 @@ public final class SqlBackend implements StorageBackend {
                     }
                 }
                 return out;
+            });
+        }
+
+        @Override
+        public CompletableFuture<Integer> deleteOlderThan(final long time) {
+            return SqlBackend.this.thread.supply("deleting old loot log entries", () -> {
+                SqlBackend.this.checkWritable();
+                return SqlBackend.this.missing ? 0 : SqlBackend.this.withConnection(c -> {
+                    // In batches by id, so a big log never holds a long lock.
+                    int total = 0;
+                    while (true) {
+                        final List<Long> ids = new ArrayList<>();
+                        try (PreparedStatement ps = c.prepareStatement("SELECT id FROM " + SqlBackend.this.loots
+                            + " WHERE time < ? ORDER BY id LIMIT 1000")) {
+                            ps.setLong(1, time);
+                            try (ResultSet rs = ps.executeQuery()) {
+                                while (rs.next()) {
+                                    ids.add(rs.getLong(1));
+                                }
+                            }
+                        }
+                        if (ids.isEmpty()) {
+                            return total;
+                        }
+                        try (PreparedStatement ps = c.prepareStatement("DELETE FROM " + SqlBackend.this.loots
+                            + " WHERE id >= ? AND id <= ? AND time < ?")) {
+                            ps.setLong(1, ids.getFirst());
+                            ps.setLong(2, ids.getLast());
+                            ps.setLong(3, time);
+                            total += ps.executeUpdate();
+                        }
+                    }
+                });
             });
         }
 

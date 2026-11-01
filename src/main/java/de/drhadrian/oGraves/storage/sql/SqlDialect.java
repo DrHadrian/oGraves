@@ -20,6 +20,9 @@ public interface SqlDialect {
         }
         @Override public boolean transactionalSchemaChanges() { return true; }
         @Override public String displayName() { return "SQLite"; }
+        @Override public String onConflictAdd(final String keyColumns, final String column) {
+            return " ON CONFLICT(" + keyColumns + ") DO UPDATE SET " + column + " = " + column + " + ?";
+        }
     };
 
     SqlDialect MYSQL = new SqlDialect() {
@@ -33,6 +36,10 @@ public interface SqlDialect {
         @Override public List<String> separateIndex(final String name, final String table, final String columns) { return List.of(); }
         @Override public boolean transactionalSchemaChanges() { return false; }
         @Override public String displayName() { return "MySQL/MariaDB"; }
+        // In ON DUPLICATE KEY UPDATE a plain column name is the existing row's value (works in MySQL and MariaDB).
+        @Override public String onConflictAdd(final String keyColumns, final String column) {
+            return " ON DUPLICATE KEY UPDATE " + column + " = " + column + " + ?";
+        }
     };
 
     String uuidType();
@@ -57,6 +64,12 @@ public interface SqlDialect {
     boolean transactionalSchemaChanges();
 
     String displayName();
+
+    /**
+     * Appended to an INSERT whose last parameter is the amount again: when the key exists,
+     * {@code column} grows by that amount instead of being replaced.
+     */
+    String onConflictAdd(String keyColumns, String column);
 
     /** Insert or replace by primary key; the same syntax works in both. */
     default String upsert() {

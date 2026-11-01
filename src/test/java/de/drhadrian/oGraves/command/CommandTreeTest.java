@@ -359,9 +359,9 @@ class CommandTreeTest extends PluginTestBase {
         final List<String> lines = this.waitFor(this.chat(this.guest), "OK: ");
         assertEquals("Graves » Status", lines.getFirst());
         assertEquals(10, lines.size(), "header, 8 checks, summary: " + lines);
-        assertTrue(lines.stream().anyMatch(l -> l.startsWith("  • Storage: SQLite · schema 1")), lines.toString());
+        assertTrue(lines.stream().anyMatch(l -> l.startsWith("  • Storage: SQLite · schema 2")), lines.toString());
         assertTrue(lines.contains("  • Graves loaded: 1 active · 0 expired ✔"), lines.toString());
-        assertTrue(lines.contains("  • Integrations: CoreProtect not installed ✔"), lines.toString());
+        assertTrue(lines.contains("  • Logging: CoreProtect not installed · log files · grave history · kept forever ✔"), lines.toString());
         assertTrue(lines.contains("  • Grave integrity: No problems ✔"), lines.toString());
         assertTrue(lines.getLast().matches("OK: \\d+ · Warnings: \\d+ · Failed: 0 · \\d+ ms"), lines.getLast());
     }

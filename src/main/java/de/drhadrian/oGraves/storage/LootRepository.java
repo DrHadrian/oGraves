@@ -13,5 +13,8 @@ public interface LootRepository {
     /** Entries where the player is the grave owner or the one who took the items, newest first. Pages start at 1. */
     CompletableFuture<List<LootRecord>> ofPlayer(UUID player, int page, int pageSize);
 
+    /** Deletes entries from before {@code time} (epoch millis); returns how many. */
+    CompletableFuture<Integer> deleteOlderThan(long time);
+
     CompletableFuture<Long> count();
 }

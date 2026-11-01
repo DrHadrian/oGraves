@@ -50,7 +50,10 @@ import java.util.stream.Stream;
  */
 public final class YamlBackend implements StorageBackend {
 
-    public static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 2;
+    // Format versions:
+    // 1  graves.yml, notifications.yml, loot/yyyy-MM.yml, meta.yml (first release)
+    // 2  graves keep snapshot, snapshot-xp, finished-at, finished-by(-uuid); finished graves stay as history
 
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("yyyy-MM").withZone(ZoneOffset.UTC);
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
@@ -209,6 +212,16 @@ public final class YamlBackend implements StorageBackend {
             if (!this.readOnly && !this.file("meta.yml").isFile()) {
                 this.writeMeta();
                 this.logger.info("Created new YAML storage in " + this.folder.getPath() + " (format version " + FORMAT_VERSION + ").");
+            } else if (!this.readOnly && version < FORMAT_VERSION) {
+                // v1 → v2: the reader already filled in the new fields (snapshot = the contents now); write them out.
+                this.logger.info("YAML format version " + version + " is older than " + FORMAT_VERSION + ", upgrading.");
+                this.backupNow("format-v" + version);
+                for (final GraveRecord grave : loaded.graves.values()) {
+                    writeGrave(loaded.gravesDoc, grave);
+                }
+                this.writeDoc(this.file("graves.yml"), loaded.gravesDoc);
+                this.writeMeta();
+                this.logger.info("YAML storage upgraded from format version " + version + " to " + FORMAT_VERSION + ".");
             }
         });
     }
@@ -277,7 +290,12 @@ public final class YamlBackend implements StorageBackend {
             UUID.fromString(req(s, "world")), req(s, "world-name"), reqInt(s, "x"), reqInt(s, "y"), reqInt(s, "z"),
             req(s, "style"), req(s, "placed-base"), req(s, "original-base"), req(s, "original-head"),
             reqBytes(s, "contents"), reqInt(s, "xp"), reqLong(s, "created-at"), reqLong(s, "expires-at"), req(s, "state"),
-            reqBool(s, "placed"), reqBool(s, "warned"), s.getString("trusted", ""));
+            reqBool(s, "placed"), reqBool(s, "warned"), s.getString("trusted", ""),
+            // Format 1 had no snapshot: the contents at that time are the best there is.
+            s.isString("snapshot") ? reqBytes(s, "snapshot") : reqBytes(s, "contents"),
+            s.isInt("snapshot-xp") ? s.getInt("snapshot-xp") : reqInt(s, "xp"),
+            s.getLong("finished-at", 0L), s.getString("finished-by", ""),
+            s.isString("finished-by-uuid") ? UUID.fromString(req(s, "finished-by-uuid")) : null);
     }
 
     private static void writeGrave(final YamlConfiguration doc, final GraveRecord r) {
@@ -303,6 +321,13 @@ public final class YamlBackend implements StorageBackend {
         s.set("placed", r.placed());
         s.set("warned", r.warned());
         s.set("trusted", r.trusted());
+        s.set("snapshot", b64(r.snapshot()));
+        s.set("snapshot-xp", r.snapshotXp());
+        s.set("finished-at", r.finishedAt());
+        s.set("finished-by", r.finishedBy());
+        if (r.finishedById() != null) {
+            s.set("finished-by-uuid", r.finishedById().toString());
+        }
     }
 
     private static LootRecord readLoot(final String id, final ConfigurationSection s) {
@@ -424,6 +449,52 @@ public final class YamlBackend implements StorageBackend {
         }
 
         @Override
+        public CompletableFuture<List<GraveRecord>> findLive() {
+            return YamlBackend.this.thread.supply("loading graves", () -> YamlBackend.this.state.graves.values().stream()
+                .filter(r -> !r.finished()).toList());
+        }
+
+        @Override
+        public CompletableFuture<@Nullable GraveRecord> find(final UUID graveId) {
+            return YamlBackend.this.thread.supply("reading grave " + graveId, () -> YamlBackend.this.state.graves.get(graveId.toString()));
+        }
+
+        @Override
+        public CompletableFuture<List<GraveRecord>> ofOwner(final UUID owner, final int page, final int pageSize) {
+            return YamlBackend.this.thread.supply("reading the graves of " + owner, () -> YamlBackend.this.state.graves.values().stream()
+                .filter(r -> r.owner().equals(owner))
+                .sorted(java.util.Comparator.comparingLong(GraveRecord::createdAt).reversed().thenComparing(r -> r.id().toString()))
+                .skip((long) Math.max(0, page - 1) * pageSize).limit(pageSize).toList());
+        }
+
+        @Override
+        public CompletableFuture<Long> countOfOwner(final UUID owner) {
+            return YamlBackend.this.thread.supply("counting the graves of " + owner, () -> YamlBackend.this.state.graves.values().stream()
+                .filter(r -> r.owner().equals(owner)).count());
+        }
+
+        @Override
+        public CompletableFuture<Integer> deleteFinishedBefore(final long time) {
+            return YamlBackend.this.thread.supply("deleting old finished graves", () -> {
+                final State s = YamlBackend.this.state;
+                final List<String> old = s.graves.values().stream().filter(r -> r.finished() && r.finishedAt() < time)
+                    .map(r -> r.id().toString()).toList();
+                if (old.isEmpty()) {
+                    return 0;
+                }
+                if (YamlBackend.this.readOnly) {
+                    throw new StorageException("YAML was opened read-only");
+                }
+                for (final String id : old) {
+                    s.graves.remove(id);
+                    s.gravesDoc.set(id, null);
+                }
+                YamlBackend.this.save(YamlBackend.this.file("graves.yml"), s.gravesDoc);
+                return old.size();
+            });
+        }
+
+        @Override
         public CompletableFuture<Void> save(final GraveRecord grave) {
             return YamlBackend.this.write("saving grave " + grave.id(), () -> {
                 final State s = YamlBackend.this.state;
@@ -466,6 +537,41 @@ public final class YamlBackend implements StorageBackend {
             final Predicate<LootRecord> filter = r -> r.owner().equals(player) || r.looter().equals(player);
             return YamlBackend.this.thread.supply("reading the loot log", () -> YamlBackend.this.state.loots.descendingMap().values()
                 .stream().filter(filter).skip((long) Math.max(0, page - 1) * pageSize).limit(pageSize).toList());
+        }
+
+        @Override
+        public CompletableFuture<Integer> deleteOlderThan(final long time) {
+            return YamlBackend.this.thread.supply("deleting old loot log entries", () -> {
+                final State s = YamlBackend.this.state;
+                final List<LootRecord> old = s.loots.values().stream().filter(r -> r.time() < time).toList();
+                if (old.isEmpty()) {
+                    return 0;
+                }
+                if (YamlBackend.this.readOnly) {
+                    throw new StorageException("YAML was opened read-only");
+                }
+                final java.util.Set<String> changed = new java.util.TreeSet<>();
+                for (final LootRecord r : old) {
+                    final String month = monthOf(r);
+                    s.loots.remove(r.id());
+                    final YamlConfiguration doc = s.months.get(month);
+                    if (doc != null) {
+                        doc.set(Long.toString(r.id()), null);
+                        changed.add(month);
+                    }
+                }
+                for (final String month : changed) {
+                    final YamlConfiguration doc = s.months.get(month);
+                    if (doc.getKeys(false).isEmpty()) {
+                        // A month with nothing left: the file goes (only files this backend wrote, yyyy-MM.yml in data/loot).
+                        s.months.remove(month);
+                        Files.deleteIfExists(YamlBackend.this.monthFile(month).toPath());
+                    } else {
+                        YamlBackend.this.save(YamlBackend.this.monthFile(month), doc);
+                    }
+                }
+                return old.size();
+            });
         }
 
         @Override
@@ -565,25 +671,28 @@ public final class YamlBackend implements StorageBackend {
 
     @Override
     public CompletableFuture<String> backup(final String reason) {
-        return this.thread.supply("backing up YAML", () -> {
-            if (this.missing || !this.folder.isDirectory()) {
-                return "nothing to back up";
-            }
-            final Path target = new File(this.settings.dataFolder(), "backups/yaml-" + reason + "-" + LocalDateTime.now().format(STAMP)).toPath();
-            final Path source = this.folder.toPath();
-            try (Stream<Path> walk = Files.walk(source)) {
-                for (final Path path : walk.toList()) {
-                    final Path copy = target.resolve(source.relativize(path).toString());
-                    if (Files.isDirectory(path)) {
-                        Files.createDirectories(copy);
-                    } else {
-                        Files.copy(path, copy, StandardCopyOption.COPY_ATTRIBUTES);
-                    }
+        return this.thread.supply("backing up YAML", () -> this.backupNow(reason));
+    }
+
+    /** Copies the whole data folder to backups/yaml-reason-stamp; on the storage thread. */
+    private String backupNow(final String reason) throws IOException {
+        if (this.missing || !this.folder.isDirectory()) {
+            return "nothing to back up";
+        }
+        final Path target = new File(this.settings.dataFolder(), "backups/yaml-" + reason + "-" + LocalDateTime.now().format(STAMP)).toPath();
+        final Path source = this.folder.toPath();
+        try (Stream<Path> walk = Files.walk(source)) {
+            for (final Path path : walk.toList()) {
+                final Path copy = target.resolve(source.relativize(path).toString());
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(copy);
+                } else {
+                    Files.copy(path, copy, StandardCopyOption.COPY_ATTRIBUTES);
                 }
             }
-            this.logger.info("Backed up YAML storage to " + target + ".");
-            return target.toString();
-        });
+        }
+        this.logger.info("Backed up YAML storage to " + target + ".");
+        return target.toString();
     }
 
     @Override

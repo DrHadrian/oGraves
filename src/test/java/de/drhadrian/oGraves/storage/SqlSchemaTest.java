@@ -48,7 +48,7 @@ class SqlSchemaTest {
             ps.setString(1, "schema_version");
             try (ResultSet rs = ps.executeQuery()) {
                 assertTrue(rs.next());
-                assertEquals("1", rs.getString(1));
+                assertEquals("2", rs.getString(1));
             }
             try (ResultSet rs = c.createStatement().executeQuery("SELECT COUNT(*) FROM " + this.tablePrefix(variant) + "graves")) {
                 rs.next();

@@ -442,7 +442,7 @@ class CommandTreeTest extends PluginTestBase {
         this.waitFor(consoleChat, "Gave the items from Owner's grave to Owner.");
         assertTrue(this.owner.getInventory().contains(Material.DIAMOND, 3));
         assertTrue(this.owner.getInventory().contains(Material.BREAD, 5));
-        this.service().storage().flush().join();
+        this.service().storage().backend().flush().join();
         assertEquals("restored", this.service().storage().graves().find(this.grave.id()).join().state());
     }
 

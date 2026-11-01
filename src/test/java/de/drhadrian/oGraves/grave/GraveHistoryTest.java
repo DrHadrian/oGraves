@@ -54,7 +54,7 @@ class GraveHistoryTest extends PluginTestBase {
     }
 
     private GraveRecord stored(final Grave grave) {
-        this.service().storage().flush().join();
+        this.service().storage().backend().flush().join();
         return this.service().storage().graves().find(grave.id()).join();
     }
 
@@ -176,7 +176,7 @@ class GraveHistoryTest extends PluginTestBase {
         this.plugin.getConfig().set("logging.keep-days", 30);
         this.plugin.saveConfig();
         this.plugin.reload(); // a new keep-days takes effect right away
-        this.service().storage().flush().join();
+        this.service().storage().backend().flush().join();
 
         assertNull(this.service().storage().graves().find(old.id()).join());
         assertNotNull(this.service().storage().graves().find(recent.id()).join());

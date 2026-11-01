@@ -1,0 +1,605 @@
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.8.0-bin.zip
+..............10%..............20%...............30%..............40%...............50%..............60%...............70%..............80%...............90%..............100%
+
+Welcome to Gradle 9.8.0!
+
+Here are the highlights of this release:
+ - Java 27 support
+ - Maven mirror settings reuse
+ - Linked problem locations in build output
+
+For more details see https://docs.gradle.org/9.8.0/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+Calculating task graph as no cached configuration is available for tasks: build
+> Task :processResources
+> Task :processTestResources NO-SOURCE
+> Task :compileJava
+> Task :classes
+> Task :jar
+> Task :assemble
+> Task :compileTestJava
+> Task :testClasses
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by net.bytebuddy.dynamic.loading.ClassInjector$UsingUnsafe$Dispatcher$CreationAction (file:/home/runner/.gradle/caches/modules-2/files-2.1/net.bytebuddy/byte-buddy/1.18.11/8fcc3779ff85fae5164cd1b977798ca1af388e06/byte-buddy-1.18.11.jar)
+WARNING: Please consider reporting this to the maintainers of class net.bytebuddy.dynamic.loading.ClassInjector$UsingUnsafe$Dispatcher$CreationAction
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+
+> Task :test
+
+CommandTreeTest > consoleGetsTheStatusAsPlainEnglishLines() PASSED
+
+CommandTreeTest > rootIsHiddenWithoutAnyPermission() PASSED
+
+CommandTreeTest > helpListsOnlyAllowedCommands() PASSED
+
+CommandTreeTest > infoAndVersionReadThePluginMetadata() PASSED
+
+CommandTreeTest > historyListsOpenAndFinishedGravesNewestFirstWithARestoreButton() PASSED
+
+CommandTreeTest > lootLogShowsWhoTookWhat() PASSED
+
+CommandTreeTest > reloadRepliesOnceTheChecksRanAgain() PASSED
+
+CommandTreeTest > consoleConfirmsDestructiveCommandsByRepeatingThem() PASSED
+
+CommandTreeTest > consoleMayUseEverythingExceptPlayerOnlyNodes() PASSED
+
+CommandTreeTest > anUnknownFullIdIsReportedWhenTheCommandRuns() PASSED
+
+CommandTreeTest > restoringAFinishedGraveFromTheConsoleNeedsConfirmAndGivesTheSnapshot() PASSED
+
+CommandTreeTest > expiredListAndExtend() PASSED
+
+CommandTreeTest > ownerNamesIncludeOfflineGraveOwners() PASSED
+
+CommandTreeTest > playersOnlySeeTheSubcommandsTheyMayUse() PASSED
+
+CommandTreeTest > historyIsOnlyThereWithItsPermission() PASSED
+
+CommandTreeTest > trustingSomeoneElsesGraveIsRefused() PASSED
+
+CommandTreeTest > theLootPermissionAloneShowsTheRootButNoCommands() PASSED
+
+CommandTreeTest > executeAsUsesTheExecutorNotTheSender() PASSED
+
+CommandTreeTest > statusShowsEveryCheck() PASSED
+
+CommandTreeTest > ownListShowsActiveGravesWithTimeLeft() PASSED
+
+CommandTreeTest > trustByNameAndGraveIdThenUntrust() PASSED
+
+CommandTreeTest > restoreNeedsAReceiverWhenTheOwnerIsOffline() PASSED
+
+CommandTreeTest > graveIdsAreParsedAndSuggested() PASSED
+
+CommandTreeTest > numbersAreBounded() PASSED
+
+CommandTreeTest > removeByIdNeedsConfirmationToo() PASSED
+
+DescriptorTest > coreProtectIsOnlyASoftDependency() PASSED
+
+DescriptorTest > noCommandsSectionInPluginYml() PASSED
+
+DescriptorTest > wildcardsHoldExactlyTheirNodes() PASSED
+
+DescriptorTest > everyConstantIsDeclaredAndEveryDeclaredNodeIsAConstantOrWildcard() PASSED
+
+DescriptorTest > everythingDefaultsToFalseAndHasADescription() PASSED
+
+DescriptorTest > allListsEveryConcreteNodeAndFollowsTheScheme() PASSED
+
+SafeCommandTest > syntaxErrorsAreNotSwallowed() PASSED
+
+SafeCommandTest > normalResultsPassThrough() PASSED
+
+SafeCommandTest > runtimeExceptionsAreHandledAndReturnZero() PASSED
+
+StorageCommandsTest > copiesToAnEmptyTargetWithoutAskingThenSwitches() PASSED
+
+StorageCommandsTest > targetWithDataNeedsConfirmation() PASSED
+
+StorageCommandsTest > sameTypeIsRefused() PASSED
+
+StorageCommandsTest > unconfiguredMysqlIsRefused() PASSED
+
+StorageCommandsTest > migratingIntoTheActiveBackendReloadsIt() PASSED
+
+ConfigDefaultsTest > bundledConfigLoadsWithoutWarnings() PASSED
+
+ConfigDefaultsTest > baseBlocksAreABarrierAWallPostAndATopSlab() PASSED
+
+ConfigDefaultsTest > bundledConfigIsAtTheCurrentVersion() PASSED
+
+ConfigDefaultsTest > thePluginStartsWithoutConfigProblems() PASSED
+
+ConfigDefaultsTest > defaultsAreTheDocumentedOnes() PASSED
+
+ConfigDefaultsTest > freshCopyNeedsNoUpdate(Path) PASSED
+
+ConfigFileTest > version1MovesTheCoreProtectSwitchIntoLogging() PASSED
+
+ConfigFileTest > newerFileIsReadButReported() PASSED
+
+ConfigFileTest > missingFileIsCreatedFromTheBundledOne() PASSED
+
+ConfigFileTest > unreadableFileIsNeverOverwritten() PASSED
+
+ConfigFileTest > version1WithoutTheCoreProtectSwitchGetsTheDefaults() PASSED
+
+ConfigFileTest > setKeepsComments() PASSED
+
+ConfigFileTest > missingSettingsAreAddedWithTheirCommentAndValuesStay() PASSED
+
+ConfigFileTest > unknownSettingsAreReportedButKept() PASSED
+
+ConfigFileTest > fileWithoutVersionIsBackedUpAndStamped() PASSED
+
+ConfigFileTest > invalidVersionIsReportedAndNotMigrated() PASSED
+
+ConfigFileTest > driverOptionsAreNotSettings() PASSED
+
+PluginConfigTest > invalidValuesFallBackToTheirDefaults() PASSED
+
+PluginConfigTest > anInvalidConfigShowsUpInTheStatusChecksAfterAReload() PASSED
+
+PluginConfigTest > otherWallsAndSlabsAreAccepted() PASSED
+
+PluginConfigTest > theWarningMustComeBeforeExpiry() PASSED
+
+HeadstoneModelTest > theFrontIsFlatWhereTheEngravingGoes() PASSED
+
+HeadstoneModelTest > shortNamesAreEngravedLongOnesGetRip() PASSED
+
+HeadstoneModelTest > textShrinksToFitButNeverGrowsPastTheMaximum() PASSED
+
+HeadstoneModelTest > theModelStaysInsideItsBlock() PASSED
+
+HeadstoneModelTest > everyPartIsARealBlock() PASSED
+
+HeadstoneModelTest > theEngravingIsOnTheSideTheFaceLooksAt() PASSED
+
+HeadstoneModelTest > theHeadRestsOnTheStone() PASSED
+
+GraveHistoryTest > theConsoleIsRecordedAsOGraves() PASSED
+
+GraveHistoryTest > finishedGravesAreNotLoadedOnStartOrAfterAReload() PASSED
+
+GraveHistoryTest > restoringAFinishedGraveGivesItsSnapshotAgain() PASSED
+
+GraveHistoryTest > aRemovedGraveKeepsWhatWasDestroyed() PASSED
+
+GraveHistoryTest > keepDaysDeletesOldHistoryButNeverOpenOrExpiredGraves() PASSED
+
+GraveHistoryTest > withTheHistoryOffFinishedGravesAreDeletedAndNoLootIsKept() PASSED
+
+GraveHistoryTest > theSnapshotIsWhatItHeldAtDeathEvenAfterPartialLooting() PASSED
+
+GraveHistoryTest > restoringFinishedGravesNeedsThePermissionAndAFinishedGrave() PASSED
+
+GraveLifecycleTest > strangersCantLootTrustedPlayersCanAndTheOwnerIsTold() PASSED
+
+GraveLifecycleTest > ownersAreWarnedOnceShortlyBeforeExpiry() PASSED
+
+GraveLifecycleTest > solidBlocksAreReplacedAndPutBackAfterwards() PASSED
+
+GraveLifecycleTest > theStyleIsKeptPerGrave() PASSED
+
+GraveLifecycleTest > expiredGravesLoseTheTombstoneKeepTheItemsAndTellTheOfflineOwner() PASSED
+
+GraveLifecycleTest > containersAndOtherGravesAreNeverReplaced() PASSED
+
+GraveLifecycleTest > trustNeedsThePermissionAndOwnership() PASSED
+
+GraveLifecycleTest > noGraveWithKeepInventoryNothingToDropOnlyXpTheVoidOrWithoutPermission() PASSED
+
+GraveLifecycleTest > untrustingTakesTheRightAway() PASSED
+
+GraveLifecycleTest > extendingAndRemovingNeedTheirPermissions() PASSED
+
+GraveLifecycleTest > aRollbackThatPutTheOriginalBlocksBackIsRepaired() PASSED
+
+GraveLifecycleTest > graveBlocksCantBeBroken() PASSED
+
+GraveLifecycleTest > staffRestoreGivesEverythingBackAndRemovesTheGrave() PASSED
+
+GraveLifecycleTest > lockedStorageMeansVanillaDrops() PASSED
+
+GraveLifecycleTest > ownerGetsEverythingBackIntoTheSameSlotsAndTheGraveDisappears() PASSED
+
+GraveLifecycleTest > expiredGravesCantBeLootedByTheOwner() PASSED
+
+GraveLifecycleTest > deathCreatesAGraveWithTheItemsAndXpAndATombstone() PASSED
+
+GraveLifecycleTest > headCarriesTheTagEvenWithoutStorage() PASSED
+
+GraveLifecycleTest > theMenuTakesSingleStacksAndRejectsStaleClicks() PASSED
+
+GraveLifecycleTest > graveSurvivesAReload() PASSED
+
+GraveLifecycleTest > aFullInventoryLeavesTheRestInTheGrave() PASSED
+
+GraveModelTest > trustedPlayersRoundTripAndSkipGarbage() PASSED
+
+GraveModelTest > trustRules() PASSED
+
+GraveModelTest > emptyListEncodes() PASSED
+
+GraveModelTest > corruptItemDataIsRejected() PASSED
+
+GraveModelTest > itemsSurviveEncodingWithSlotsAndEnchantments() PASSED
+
+GraveModelTest > recordKeepsEveryField() PASSED
+
+GraveModelTest > unreadableContentsAreKeptUnchanged() PASSED
+
+GraveModelTest > headFacesWhereThePlayerLooked() PASSED
+
+GraveModelTest > theHeadstoneTurnsWithTheHead() PASSED
+
+GraveModelTest > slotsOutsideThePlayerInventoryBecomeNoSlot() PASSED
+
+LootPlannerTest > fullInventoryTakesNothing() PASSED
+
+LootPlannerTest > occupiedSlotsAreNeverOverwritten() PASSED
+
+LootPlannerTest > ownerGetsEverythingBackIntoTheOriginalSlotsIncludingArmorAndOffhand() PASSED
+
+LootPlannerTest > whatDoesNotFitStaysInTheGraveWithItsSlot() PASSED
+
+LootPlannerTest > theInputIsNotChanged() PASSED
+
+LootPlannerTest > trustedPlayersNeverGetArmorEquippedOrSlotsRestored() PASSED
+
+LootPlannerTest > mergesOntoMatchingStacksBeforeUsingEmptySlots() PASSED
+
+PlacementFinderTest > prefersGoingUpOverDownAtTheSameDistance() PASSED
+
+PlacementFinderTest > exactSpotWhenBothBlocksAreFree() PASSED
+
+PlacementFinderTest > movesNextToABlockedBase() PASSED
+
+PlacementFinderTest > staysInsideTheWorldHeight() PASSED
+
+PlacementFinderTest > nullWhenNothingFitsWithinTheRadius() PASSED
+
+PlacementFinderTest > movesWhenOnlyTheHeadPositionIsBlocked() PASSED
+
+HealthCheckRunnerTest > fastRunSkipsSlowChecksAndKeepsTheOrder() PASSED
+
+HealthCheckRunnerTest > blockingChecksRunOnTheAsyncExecutor() PASSED
+
+HealthCheckRunnerTest > exceptionsAndMissingResultsCountAsFailures() PASSED
+
+HealthCheckRunnerTest > consoleSummary() PASSED
+
+HealthCheckRunnerTest > resultFactories() PASSED
+
+HealthChecksTest > integrityReportsAChangedTombstone() PASSED
+
+HealthChecksTest > gravesCountsActiveAndExpired() PASSED
+
+HealthChecksTest > anUnusableCoreProtectIsAWarning() PASSED
+
+HealthChecksTest > checksNeverChangeAnything() PASSED
+
+HealthChecksTest > loggingWithoutCoreProtectIsFine() PASSED
+
+HealthChecksTest > loggingShowsWhatIsTurnedOff() PASSED
+
+HealthChecksTest > gravesFailWhileTheStorageIsLocked() PASSED
+
+ProtectionTest > stillProtectedWhileTheStorageIsLocked() PASSED
+
+ProtectionTest > playersCantBreakEitherBlock() PASSED
+
+ProtectionTest > pistonsCantPushOrPullTheTombstone() PASSED
+
+ProtectionTest > liquidsAndFireCantTouchIt() PASSED
+
+ActionLogTest > playerTextIsCutTo100Characters() PASSED
+
+ActionLogTest > linesGoToTheFileOfTheirDayInOrder() PASSED
+
+ActionLogTest > oldDailyFilesAreDeletedAndNothingElse() PASSED
+
+ActionLogTest > valuesWithSpacesQuotesOrEqualsAreQuotedAndEscaped() PASSED
+
+ActionLogTest > aPlayerActorComesWithTheirUuidAndAMissingWorldWithItsId() PASSED
+
+ActionLogTest > itemsAreAddedUpPerItemInPlainEnglish() PASSED
+
+ActionLogTest > turnedOffNothingIsWritten() PASSED
+
+ActionLogTest > aLineHasTimePluginActionActorPlaceAndFields() PASSED
+
+BlockLogTest > staffRemovingIsLoggedAsTheStaffMemberAndTheConsoleAsOGraves() PASSED
+
+BlockLogTest > aRefusedLootLogsNothing() PASSED
+
+BlockLogTest > aTombstoneIsLoggedAsPlacedByThePlayerWhoDied() PASSED
+
+BlockLogTest > aFriendLootingIsLoggedAsTheFriend() PASSED
+
+BlockLogTest > onlyCoreProtectLogUsesCoreProtectsClasses() PASSED
+
+BlockLogTest > anExpiredGraveIsTakenAwayByOGraves() PASSED
+
+BlockLogTest > replacedBlocksAreLoggedAsRemovedFirst() PASSED
+
+BlockLogTest > lootingIsAClickByTheLooterAndEmptyingRemovesTheTombstoneAsThem() PASSED
+
+BlockLogTest > turnedOffInTheConfigCoreProtectIsNotUsed() PASSED
+
+BlockLogTest > withoutCoreProtectNothingIsLoggedAndGravesWorkAsBefore() PASSED
+
+GraveActionLogTest > thePluginWritesItsOwnDailyFile() PASSED
+
+GraveActionLogTest > expiryIsLoggedAsOGravesWithWhatIsKeptForTheStaff() PASSED
+
+GraveActionLogTest > refusedActionsWriteNothing() PASSED
+
+GraveActionLogTest > turnedOffNothingIsWrittenAndTheActionsStillWork() PASSED
+
+GraveActionLogTest > aDeathWithoutRoomIsLoggedWithTheDroppedItems() PASSED
+
+GraveActionLogTest > removingAndRestoringNameTheStaffAndTheReceiver() PASSED
+
+GraveActionLogTest > creatingAndLootingAGrave() PASSED
+
+SqlSchemaTest > schema1IsUpgradedAfterABackup(Variant) > [1] SQLITE PASSED
+
+SqlSchemaTest > schema1IsUpgradedAfterABackup(Variant) > [2] MARIADB PASSED
+
+SqlSchemaTest > schema1IsUpgradedAfterABackup(Variant) > [3] MYSQL PASSED
+
+SqlSchemaTest > newStorageGetsTheVersionStampAndPrefixedTables(Variant) > [1] SQLITE PASSED
+
+SqlSchemaTest > newStorageGetsTheVersionStampAndPrefixedTables(Variant) > [2] MARIADB PASSED
+
+SqlSchemaTest > newStorageGetsTheVersionStampAndPrefixedTables(Variant) > [3] MYSQL PASSED
+
+SqlSchemaTest > twoPrefixesShareOneDatabaseWithoutSeeingEachOther(Variant) > [1] MARIADB PASSED
+
+SqlSchemaTest > twoPrefixesShareOneDatabaseWithoutSeeingEachOther(Variant) > [2] MYSQL PASSED
+
+SqlSchemaTest > aNewerSchemaIsRefusedAndLeftAlone(Variant) > [1] SQLITE PASSED
+
+SqlSchemaTest > aNewerSchemaIsRefusedAndLeftAlone(Variant) > [2] MARIADB PASSED
+
+SqlSchemaTest > aNewerSchemaIsRefusedAndLeftAlone(Variant) > [3] MYSQL PASSED
+
+StorageContractTest > notificationsAreDeliveredOnceInOrder(Variant) > [1] YAML PASSED
+
+StorageContractTest > notificationsAreDeliveredOnceInOrder(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > notificationsAreDeliveredOnceInOrder(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > notificationsAreDeliveredOnceInOrder(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > dataSurvivesReopening(Variant) > [1] YAML PASSED
+
+StorageContractTest > dataSurvivesReopening(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > dataSurvivesReopening(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > dataSurvivesReopening(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > savedGravesLoadUnchanged(Variant) > [1] YAML PASSED
+
+StorageContractTest > savedGravesLoadUnchanged(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > savedGravesLoadUnchanged(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > savedGravesLoadUnchanged(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > theSnapshotAndWhoFinishedItSurviveARestart(Variant) > [1] YAML PASSED
+
+StorageContractTest > theSnapshotAndWhoFinishedItSurviveARestart(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > theSnapshotAndWhoFinishedItSurviveARestart(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > theSnapshotAndWhoFinishedItSurviveARestart(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > savingAgainReplacesAndDeleteRemoves(Variant) > [1] YAML PASSED
+
+StorageContractTest > savingAgainReplacesAndDeleteRemoves(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > savingAgainReplacesAndDeleteRemoves(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > savingAgainReplacesAndDeleteRemoves(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > lootLogFindsOwnerAndLooterNewestFirstAndPages(Variant) > [1] YAML PASSED
+
+StorageContractTest > lootLogFindsOwnerAndLooterNewestFirstAndPages(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > lootLogFindsOwnerAndLooterNewestFirstAndPages(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > lootLogFindsOwnerAndLooterNewestFirstAndPages(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > oldLootEntriesAreDeleted(Variant) > [1] YAML PASSED
+
+StorageContractTest > oldLootEntriesAreDeleted(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > oldLootEntriesAreDeleted(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > oldLootEntriesAreDeleted(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > readOnlyBackendNeverWrites(Variant) > [1] YAML PASSED
+
+StorageContractTest > readOnlyBackendNeverWrites(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > readOnlyBackendNeverWrites(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > readOnlyBackendNeverWrites(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > emptyStorageCountsZeroAndPings(Variant) > [1] YAML PASSED
+
+StorageContractTest > emptyStorageCountsZeroAndPings(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > emptyStorageCountsZeroAndPings(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > emptyStorageCountsZeroAndPings(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > finishedGravesAreHistoryReadOnDemand(Variant) > [1] YAML PASSED
+
+StorageContractTest > finishedGravesAreHistoryReadOnDemand(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > finishedGravesAreHistoryReadOnDemand(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > finishedGravesAreHistoryReadOnDemand(Variant) > [4] MYSQL PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > YAML -> SQLITE (SQLITE) PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > YAML -> MYSQL (MARIADB) PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > YAML -> MYSQL (MYSQL) PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > SQLITE -> YAML (SQLITE) PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > SQLITE -> MYSQL (MARIADB) PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > SQLITE -> MYSQL (MYSQL) PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > MYSQL -> YAML (MARIADB) PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > MYSQL -> YAML (MYSQL) PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > MYSQL -> SQLITE (MARIADB) PASSED
+
+StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > MYSQL -> SQLITE (MYSQL) PASSED
+
+StorageMigratorTest > cancellingRollsTheTargetBack() PASSED
+
+StorageMigratorTest > emptySourceEmptiesNothingAndNeedsNoBackup() PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > YAML -> SQLITE (SQLITE) PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > YAML -> MYSQL (MARIADB) PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > YAML -> MYSQL (MYSQL) PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > SQLITE -> YAML (SQLITE) PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > SQLITE -> MYSQL (MARIADB) PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > SQLITE -> MYSQL (MYSQL) PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > MYSQL -> YAML (MARIADB) PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > MYSQL -> YAML (MYSQL) PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > MYSQL -> SQLITE (MARIADB) PASSED
+
+StorageMigratorTest > copiesEverythingAndLeavesTheSourceAlone(StorageType, StorageType, Variant) > MYSQL -> SQLITE (MYSQL) PASSED
+
+StorageMigratorTest > cancellingAYamlTargetRestoresItsFiles() PASSED
+
+StorageMigratorTest > largeDataIsCopiedInBatches() PASSED
+
+YamlBackendTest > unreadableEntriesAreKeptAndCounted() PASSED
+
+YamlBackendTest > brokenFileStopsOpeningAndIsNeverOverwritten() PASSED
+
+YamlBackendTest > newerFormatIsRefused() PASSED
+
+YamlBackendTest > format1IsUpgradedAfterABackup() PASSED
+
+YamlBackendTest > writesLeaveNoTempFiles() PASSED
+
+YamlBackendTest > createsReadableFilesWithTheFormatVersion() PASSED
+
+YamlBackendTest > lootLogIsSplitByMonth() PASSED
+
+FormatTest > coordinatesAreNotGrouped() PASSED
+
+FormatTest > itemAmounts() PASSED
+
+FormatTest > mainWorldsGetTranslatedNames() PASSED
+
+FormatTest > percent() PASSED
+
+FormatTest > dates() PASSED
+
+FormatTest > integers() PASSED
+
+FormatTest > decimalsHaveAtMostTwoDigits() PASSED
+
+FormatTest > durationsShowTheTwoLargestNonZeroUnits() PASSED
+
+LangFilesTest > everyKeyUsedInCodeExists() PASSED
+
+LangFilesTest > germanUsesTheSameArgumentsAsEnglish() PASSED
+
+LangFilesTest > allLanguagesHaveTheSameKeysAsEnglish() PASSED
+
+LangFilesTest > everyValueIsValidMiniMessageText() PASSED
+
+LangFilesTest > onlyPaletteColoursAndAllowedSymbols() PASSED
+
+LangTest > argumentsAreInserted() PASSED
+
+LangTest > messagesRenderInTheClientLanguageWithThePrefix() PASSED
+
+LangTest > extraLanguageFilesAreLoadedAndCompleted() PASSED
+
+LangTest > unknownTagsFallBackToTheBundledValue() PASSED
+
+LangTest > missingKeysAreAddedToTheAdminFileKeepingEditedValues() PASSED
+
+LangTest > reloadReplacesTheStoreAndDisableRemovesIt() PASSED
+
+LangTest > unreadableFileIsReportedAndNeverOverwritten() PASSED
+
+LangTest > valuesThatAreNotTextFallBack() PASSED
+
+LangTest > bundledFilesLoadWithoutProblems() PASSED
+
+LangTest > prefixUsesThePaletteAndTheConfiguredName() PASSED
+
+DialogLifecycleTest > errorsInButtonsAreReportedNotThrown() PASSED
+
+DialogLifecycleTest > answeredDialogsAreNotClosedAgain() PASSED
+
+DialogLifecycleTest > closingTwiceSendsOnlyOneClose() PASSED
+
+DialogLifecycleTest > closedOnReload() PASSED
+
+DialogLifecycleTest > closedOnWorldChange() PASSED
+
+DialogLifecycleTest > closedOnDeath() PASSED
+
+DialogLifecycleTest > closedWhenThePluginStops() PASSED
+
+DialogLifecycleTest > forgottenOnQuitWithoutSendingAnything() PASSED
+
+DialogLifecycleTest > dialogsOlderThanTheirLifetimeAreAssumedClosed() PASSED
+
+GraveMenuTest > clicksInTheOwnInventoryAndOnFillerDoNothing() PASSED
+
+GraveMenuTest > untrustedPlayersAreRefusedEvenWithAStaleMenu() PASSED
+
+GraveMenuTest > pagesAndClose() PASSED
+
+GraveMenuTest > opensWithItemsFillerAndNavigation() PASSED
+
+GraveMenuTest > shiftClicksNumberKeysAndDoubleClicksAreHandledTheSameWay() PASSED
+
+GraveMenuTest > twoViewersCantBothTakeTheLastItem() PASSED
+
+GraveMenuTest > menusCloseOnReloadAndDisable() PASSED
+
+GraveMenuTest > draggingIsCancelled() PASSED
+
+GraveMenuTest > clickingAnItemTakesIt() PASSED
+
+SoundsTest > everyConstantIsListedAndValid() PASSED
+
+> Task :check
+> Task :build
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1793524539948.json
+
+BUILD SUCCESSFUL in 1m 52s
+5 actionable tasks: 5 executed
+Configuration cache entry stored.

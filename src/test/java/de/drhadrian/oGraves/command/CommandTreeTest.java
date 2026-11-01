@@ -433,13 +433,13 @@ class CommandTreeTest extends PluginTestBase {
             return next == null ? null : plain(next);
         };
         this.run("grave restore " + this.grave.id(), this.console());
-        final List<String> asked = this.waitFor(consoleChat, "Repeat the command with confirm");
-        assertTrue(asked.stream().anyMatch(l -> l.contains("This grave was already looted by Owner") && l.contains("8 items it held at death to Owner")),
-            asked.toString());
+        // MockBukkit's console keeps the message keys (the real console renders them in English).
+        final List<String> asked = this.waitFor(consoleChat, "ograves.staff.confirm-console");
+        assertTrue(asked.contains("ograves.history.restore-body"), asked.toString());
         assertFalse(this.owner.getInventory().contains(Material.DIAMOND), "nothing given yet");
 
         this.run("grave restore " + this.grave.id() + " confirm", this.console());
-        this.waitFor(consoleChat, "Gave the items from Owner's grave to Owner.");
+        this.waitFor(consoleChat, "ograves.staff.restored");
         assertTrue(this.owner.getInventory().contains(Material.DIAMOND, 3));
         assertTrue(this.owner.getInventory().contains(Material.BREAD, 5));
         this.service().storage().backend().flush().join();

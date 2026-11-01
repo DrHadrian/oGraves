@@ -147,7 +147,7 @@ ograves:
     state-looted: "<primary>geleert"
     state-restored: "<primary>zurückgegeben"
     state-removed: "<error>entfernt"
-    finished: "<status> <muted>von <player>, <time>"
+    finished: "<state> <muted>von <player>, <time>"
     restore-button: "Zurückgeben"
     click-restore: "<muted>Klicken, um die Items zurückzugeben"
     empty: "<prefix><muted><player> hat keine Gräber."

@@ -462,6 +462,7 @@ public final class GraveService {
         final Block head = base.getRelative(BlockFace.UP);
         final BlockState oldBase = base.getState();
         final BlockState oldHead = head.getState();
+        base.setType(baseData.getMaterial(), false); // the type first, so the block's state matches right away
         base.setBlockData(baseData, false);
         grave.placed(true); // from now on restoreBlocks can undo this
         final BlockData headData = Material.PLAYER_HEAD.createBlockData();
@@ -550,6 +551,7 @@ public final class GraveService {
             data = Material.AIR.createBlockData();
         }
         final BlockState before = block.getState();
+        block.setType(data.getMaterial(), false); // the type first, so the block's state matches right away
         block.setBlockData(data, true);
         this.logReplaced(actor, before, block);
     }

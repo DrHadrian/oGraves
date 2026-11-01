@@ -147,7 +147,7 @@ ograves:
     state-looted: "<primary>looted"
     state-restored: "<primary>restored"
     state-removed: "<error>removed"
-    finished: "<status> <muted>by <player>, <time>"
+    finished: "<state> <muted>by <player>, <time>"
     restore-button: "Restore"
     click-restore: "<muted>Click to give the items back"
     empty: "<prefix><muted><player> has no graves."

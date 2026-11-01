@@ -54,6 +54,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -112,6 +113,11 @@ public final class GraveService {
     /** Hidden tag on the tombstone's head, so it stays protected even when the storage is locked. */
     private final NamespacedKey markerKey;
     private final GraveMenus menus;
+    /**
+     * When a finished grave was last given again (by id), so a confirmation that was opened before
+     * that (from an older read of the history) can't give the same items a second time.
+     */
+    private final Map<UUID, Long> restoredAgain = new HashMap<>();
     /** Graves whose tombstone is missing or changed (seen when their chunk loaded), for the integrity check. */
     private final Set<UUID> broken = new HashSet<>();
     private int skippedRows;
@@ -835,6 +841,12 @@ public final class GraveService {
             Texts.send(actor, Msg.of("ograves.grave.gone"), Sounds.ERROR);
             return false;
         }
+        final Long lastRestore = this.restoredAgain.get(record.id());
+        if (lastRestore != null && record.finishedAt() < lastRestore) {
+            // Two staff members confirmed the same grave: only the first one gives the items.
+            Texts.send(actor, Msg.of("ograves.history.restore-stale", Argument.string("owner", record.ownerName())), Sounds.ERROR);
+            return false;
+        }
         if (!this.checkWritable(actor)) {
             return false;
         }
@@ -880,10 +892,12 @@ public final class GraveService {
             }
         }
         // Stays in the history, now as restored by this staff member.
+        final long now = System.currentTimeMillis();
+        this.restoredAgain.put(record.id(), now);
         this.storage.graves().save(new GraveRecord(record.id(), record.owner(), record.ownerName(), record.world(), record.worldName(),
             record.x(), record.y(), record.z(), record.style(), record.placedBase(), record.originalBase(), record.originalHead(),
             record.contents(), record.xp(), record.createdAt(), record.expiresAt(), GraveState.RESTORED.id(), false, record.warned(),
-            record.trusted(), record.snapshot(), record.snapshotXp(), System.currentTimeMillis(), actorName(actor),
+            record.trusted(), record.snapshot(), record.snapshotXp(), now, actorName(actor),
             actor instanceof final Player player ? player.getUniqueId() : null));
         Texts.send(receiver, Msg.of("ograves.staff.restored-to-you", Argument.string("owner", record.ownerName())), Sounds.RECEIVE);
         if (actor != receiver) {

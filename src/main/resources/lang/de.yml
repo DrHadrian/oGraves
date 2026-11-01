@@ -153,6 +153,7 @@ ograves:
     empty: "<prefix><muted><player> hat keine Gräber."
     restore-title: "Noch einmal zurückgeben?"
     restore-body: "<warn>Dieses Grab wurde schon von <hl><player></hl> <state> (<time>). Wenn du es zurückgibst, bekommt <hl><receiver></hl> die <hl><count></hl> Items vom Zeitpunkt des Todes noch einmal."
+    restore-stale: "<prefix><error>Das Grab von <hl><owner></hl> wurde gerade von jemand anderem zurückgegeben. Schau mit /grave history noch einmal nach."
 
   # Rückmeldungen für Team-Befehle
   staff:

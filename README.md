@@ -4,7 +4,7 @@ Graves for a vanilla-feeling Paper server: when a player dies, their items and e
 
 The tombstone is a carved, mossy headstone with the player's name on it and their own head on top (or, if you prefer, a simple wall post or slab). Right-click it to get everything back into the slots it came from, or sneak + right-click to pick single items. Owners can share a grave with friends; after a while it expires and the items are kept safe for the staff.
 
-**Contents:** [Overview](#overview) · [Installation](#installation) · [How it works](#how-it-works) · [Commands](#commands) · [Permissions](#permissions) · [Configuration](#configuration) · [Storage](#storage) · [Messages & languages](#messages--languages) · [Status & troubleshooting](#status--troubleshooting) · [Upgrading](#upgrading) · [For developers](#for-developers)
+**Contents:** [Overview](#overview) · [Installation](#installation) · [How it works](#how-it-works) · [Commands](#commands) · [Permissions](#permissions) · [Configuration](#configuration) · [Storage](#storage) · [Logging](#logging) · [Messages & languages](#messages--languages) · [Status & troubleshooting](#status--troubleshooting) · [Upgrading](#upgrading) · [For developers](#for-developers)
 
 ## Overview
 
@@ -16,8 +16,8 @@ The tombstone is a carved, mossy headstone with the player's name on it and thei
 - **The world stays intact**: the blocks a tombstone replaces are remembered and put back when the grave goes away. Containers, shops, other graves, beds, doors and blocks like bedrock or portals are never replaced.
 - **Expiry**: a grave lasts 3 hours (configurable). The owner is warned shortly before; afterwards the tombstone disappears and the items are kept for the staff.
 - **Notifications**: when someone takes items from your grave, when it is about to expire, when it expired and when staff gave the items back. They wait for owners who are offline.
-- **Staff tools**: inspect, lists (per player, nearby, expired), teleport, open any grave, restore items to a player, extend, remove, purge, clean up, and a loot log of who took what from whose grave.
-- **CoreProtect**: tombstone blocks are logged (as `#ograves`), so rollbacks don't destroy or duplicate graves.
+- **Staff tools**: inspect, lists (per player, nearby, expired), teleport, open any grave, restore items to a player, extend, remove, purge, clean up, a loot log of who took what from whose grave, and a grave history per player that also keeps emptied, restored and removed graves with what they held at death (restorable).
+- **Logging**: every grave action is logged with who did it: in CoreProtect (optional; rollbacks then know the tombstones), in a daily log file, and in the grave history. Each can be turned off; old entries can be deleted after a number of days.
 - **Three storage types**: YAML, SQLite (default) or MySQL/MariaDB, with a verified migration between any two of them.
 - **Languages**: English and German bundled; every message can be edited and more languages added.
 - **Diagnostics**: startup checks and `/grave status`.
@@ -28,16 +28,16 @@ The tombstone is a carved, mossy headstone with the player's name on it and thei
 - Paper **26.3** (tested on 26.3; other versions show a warning in `/grave status`)
 - Java **25**
 - No other plugins needed. A permission plugin such as LuckPerms is strongly recommended, because every permission defaults to `false`.
-- Optional: **CoreProtect** (API 10 or newer) to log tombstone blocks.
+- Optional: **CoreProtect** 24.0 or newer (API 12+) to log graves there (see [Logging](#logging)).
 - Internet access on the first start: Paper downloads the connection pool HikariCP 7.0.2 from Maven Central (listed in `plugin.yml` `libraries`). On a server without internet access, see [Storage](#storage).
 
 **Steps**
-1. Put `oGraves-1.0.0.jar` into `plugins/`.
+1. Put `oGraves-1.2.0.jar` into `plugins/`.
 2. Start the server. oGraves creates `plugins/oGraves/config.yml`, `plugins/oGraves/lang/en.yml`, `lang/de.yml` and the SQLite database `graves.db`.
 3. Grant permissions (see [Permissions](#permissions)). **Being OP is not enough.** Players only get graves with `ograves.command.loot`; without it their items drop like in vanilla.
 4. Check `/grave status` (or the `Startup checks: …` line in the console).
 
-On every start the console shows `oGraves 1.0.0 enabled.` and a one-line summary of the startup checks, plus one line per problem.
+On every start the console shows `oGraves 1.2.0 enabled.` and a one-line summary of the startup checks, plus one line per problem.
 
 ## How it works
 
@@ -120,14 +120,15 @@ The root command is `/grave` (no alias). `/grave` without arguments is the same 
 | `/grave list expired [page]` | Expired graves, newest first | `ograves.admin.list` |
 | `/grave tp <grave>` | Teleports you next to a tombstone | `ograves.admin.tp` |
 | `/grave open [grave]` | Opens the item menu of any grave, expired ones too; take what you need | `ograves.admin.open` |
-| `/grave restore <grave> [player]` | Gives all items and xp to the owner (or to `[player]`) and removes the grave. What doesn't fit drops at the player's feet | `ograves.admin.restore` |
+| `/grave restore <grave> [player]` | Gives all items and xp to the owner (or to `[player]`) and removes the grave. What doesn't fit drops at the player's feet. For a finished grave from `/grave history` (its full id), the items it held at death are given **again**, after a confirmation (console: add `confirm`) | `ograves.admin.restore` |
 | `/grave extend <grave> <minutes>` | Gives an active grave more time (1–10080 minutes) | `ograves.admin.extend` |
-| `/grave remove [grave]` | Deletes a grave **and its items**; the original blocks come back | `ograves.admin.remove` |
-| `/grave purge <player>` | Deletes all graves of a player with their items | `ograves.admin.purge` |
-| `/grave cleanup` | Deletes graves in worlds that no longer exist | `ograves.admin.purge` |
+| `/grave remove [grave]` | Removes a grave **and its items** from the world; the original blocks come back. With the grave history on it stays in `/grave history` and can be restored from there | `ograves.admin.remove` |
+| `/grave purge <player>` | Removes all open and expired graves of a player with their items (like `remove`) | `ograves.admin.purge` |
+| `/grave cleanup` | Removes graves in worlds that no longer exist (like `remove`) | `ograves.admin.purge` |
 | `/grave log <player> [page]` | Who took what from whose grave: entries where the player is the owner or the one who took items. Hover over a count to see the items | `ograves.admin.log` |
+| `/grave history <player> [page]` | All graves of a player, newest first: open, expired, looted, restored and removed ones, with location, time of death, items (hover: what it held at death, or holds now while open) and who finished it when. A **[Restore]** button runs `/grave restore` for it | `ograves.admin.history` |
 
-Staff with `ograves.admin.open` can also sneak + right-click any tombstone. With `ograves.admin.tp`, the location in death messages and lists is clickable. Every staff action is logged in the console with who did it (for `remove`, `purge` and `cleanup` including the deleted items).
+Staff with `ograves.admin.open` can also sneak + right-click any tombstone. With `ograves.admin.tp`, the location in death messages and lists is clickable. Every staff action is logged in the console and in the [action log](#logging) with who did it (for `remove`, `purge` and `cleanup` including the removed items).
 
 ### Admin
 
@@ -164,6 +165,7 @@ Never use Bukkit's `/reload`; use `/grave reload`.
 | `ograves.admin.remove` | `/grave remove` |
 | `ograves.admin.purge` | `/grave purge`, `/grave cleanup` |
 | `ograves.admin.log` | `/grave log` |
+| `ograves.admin.history` | `/grave history` |
 
 **Wildcards**
 
@@ -186,6 +188,7 @@ lp group moderator permission set ograves.admin.open true
 lp group moderator permission set ograves.admin.restore true
 lp group moderator permission set ograves.admin.extend true
 lp group moderator permission set ograves.admin.log true
+lp group moderator permission set ograves.admin.history true
 # admins: everything
 lp group admin permission set ograves.* true
 ```
@@ -228,7 +231,10 @@ lp group admin permission set ograves.* true
 | `notifications.expired` | true/false | `true` | – | Tell the owner when a grave expired |
 | `notifications.restored` | true/false | `true` | – | Tell the owner when staff gave the items to someone else with `/grave restore` |
 | `effects.loot-particles` | true/false | `true` | – | A small puff of soul particles when a grave is looted |
-| `integrations.coreprotect` | true/false | `true` | – | Log tombstone blocks in CoreProtect (if installed) |
+| `logging.coreprotect` | true/false | `true` | – | Log graves to CoreProtect when it is installed (see [Logging](#logging)). Until 1.1 this was `integrations.coreprotect` |
+| `logging.files` | true/false | `true` | – | One line per action in `plugins/oGraves/logs/YYYY-MM-DD.log` |
+| `logging.history` | true/false | `true` | – | Keep the loot log (`/grave log`) and finished graves (`/grave history`). `false`: nothing new is kept and finished graves are deleted right away |
+| `logging.keep-days` | number | `0` | 0–36500 | Delete log files, loot entries and finished graves older than this many days (checked on start, on reload and once a day). Open and expired graves are never deleted by this. `0` keeps everything |
 
 ## Storage
 
@@ -238,7 +244,7 @@ lp group admin permission set ograves.* true
 | `sqlite` (default) | Single servers of any size; nothing to set up | `plugins/oGraves/graves.db` |
 | `mysql` | Networks, very large servers | A MySQL or MariaDB database, tables `ograves_graves`, `ograves_loot_log`, `ograves_notifications`, `ograves_meta` |
 
-All three store exactly the same data. oGraves keeps all graves in memory while running and writes changes in the background, so gameplay never waits for the storage. A new grave is saved right away.
+All three store exactly the same data. Finished graves (looted, restored, removed) stay in the same table as history while `logging.history` is on; they are read only when staff look at them. oGraves keeps all open and expired graves in memory while running and writes changes in the background, so gameplay never waits for the storage. A new grave is saved right away.
 
 **Only one server may use the same data.** With a shared MySQL database, give every server its own `table-prefix`.
 
@@ -283,6 +289,44 @@ Old backups are never deleted automatically.
 ### If the storage can't be reached
 
 oGraves does **not** fall back to another storage type (that would split the data). It keeps running in a safe locked state: tombstones stay protected, nothing can be looted or changed ("Graves are unavailable right now"), and players who die drop their items like in vanilla (they are told). `/grave status` shows the reason. Fix the problem, then run `/grave reload`.
+
+## Logging
+
+Staff can always answer "who did what with this grave, and when?". oGraves logs in up to three places, each switched on its own in `config.yml` (`logging.*`, changes take effect on `/grave reload`):
+
+| Where | What | Switch |
+|---|---|---|
+| **CoreProtect** (optional) | Tombstones built (as the player who died) and taken away (as whoever emptied, restored or removed them; `#oGraves` when they expired, when the console did it, or when a tombstone was rebuilt after a rollback). Looting shows up as a click on the grave by the looter, because CoreProtect can only log item moves for real containers; the items themselves are in the log file and `/grave log`. Players placing and breaking blocks are logged by CoreProtect itself. | `logging.coreprotect` |
+| **Log files** | `plugins/oGraves/logs/YYYY-MM-DD.log`, one line per action, a new file every day | `logging.files` |
+| **Grave history** | The loot log (`/grave log`) and finished graves with what they held at death (`/grave history`, restorable) | `logging.history` |
+
+Look up a grave in CoreProtect with `/co lookup u:#oGraves` (automatic actions) or `/co lookup u:<player> r:5` at its location. Without CoreProtect (or with `logging.coreprotect: false`) nothing is sent there and graves work the same; `/grave status` shows what is used.
+
+**Actions in the log files**
+
+```
+2026-11-01T09:12:04+01:00 oGraves GRAVE_LOOTED actor=Alex uuid=… world=world x=120 y=64 z=-33 grave=… owner=Steve owner-uuid=… kind=trusted items="16x minecraft:oak_log, 1x minecraft:diamond_sword" xp=0 emptied=false
+```
+
+Every line has the time, `oGraves`, the action, `actor` (a player with `uuid`, or `#oGraves` without), the place (`world x y z`, the tombstone's base block) and these fields:
+
+| Action | Actor | Fields |
+|---|---|---|
+| `GRAVE_CREATED` | the player who died | `grave`, `owner`, `items`, `xp` |
+| `GRAVE_NOT_CREATED` | the player who died | `reason` (`no-room`, `storage-unavailable`, `error`), `dropped` (the items dropped like in vanilla); place = where they died |
+| `GRAVE_LOOTED` | the looter | `grave`, `owner`, `kind` (`owner`, `trusted`, `staff`), `items`, `xp`, `emptied` |
+| `GRAVE_EXPIRED` | `#oGraves` | `grave`, `owner`, `items`, `xp` (kept for the staff) |
+| `GRAVE_RESTORED` | staff (`#oGraves` from the console) | `grave`, `owner`, `receiver`, `from` (`grave`, or `history` for a finished grave given again, then also `was`), `items`, `xp`, `dropped` (what didn't fit and dropped at the receiver's feet) |
+| `GRAVE_REMOVED` | staff (`#oGraves` from the console) | `grave`, `owner`, `reason` (`remove`, `purge`, `cleanup`), `items`, `xp` (what was removed) |
+| `GRAVE_EXTENDED` | staff | `grave`, `owner`, `minutes`, `expires-at` |
+| `GRAVE_TRUSTED`, `GRAVE_UNTRUSTED` | the owner | `grave`, `owner`, `player` |
+| `GRAVE_REBUILT` | `#oGraves` | `grave`, `owner` (the tombstone came back after a rollback put the original blocks back) |
+
+Items are written as `<amount>x <item id>`, added up per item, in plain English. Values with spaces, quotes or `=` are quoted.
+
+**How long entries are kept**: forever by default. With `logging.keep-days: 30`, log files, loot entries and finished graves older than 30 days are deleted on start, on `/grave reload` and once a day. Open and expired graves, and messages waiting for offline players, are data the plugin needs and are never deleted by this. Turning a switch off stops new entries only; what was written stays until `keep-days` removes it.
+
+**Privacy**: the log files, the loot log and the grave history contain player names and UUIDs, places and items. Mention them (and `keep-days`) in your server's privacy documents.
 
 ## Messages & languages
 
@@ -403,6 +447,16 @@ Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessa
 | `ograves.log.entry-staff` | `<time>`, `<looter>`, `<items>`, `<xp>`, `<owner>` |
 | `ograves.log.entry-restore` | `<time>`, `<items>`, `<xp>`, `<owner>`, `<looter>` |
 | `ograves.log.empty` | – |
+| `ograves.history.header` | `<player>`, `<page>`, `<pages>`, `<count>` |
+| `ograves.history.entry` | `<id>`, `<location>`, `<time>`, `<items>`, `<status>`, `<actions>` (built in code) |
+| `ograves.history.state-active` / `-expired` / `-looted` / `-restored` / `-removed` | – |
+| `ograves.history.finished` | `<state>`, `<player>`, `<time>` |
+| `ograves.history.restore-button` | – |
+| `ograves.history.click-restore` | – |
+| `ograves.history.empty` | `<player>` |
+| `ograves.history.restore-title` | – |
+| `ograves.history.restore-body` | `<state>`, `<player>`, `<time>`, `<count>`, `<receiver>` |
+| `ograves.history.restore-stale` | `<owner>` |
 | `ograves.staff.look-at-grave` | – |
 | `ograves.staff.unknown-grave` | `<id>` |
 | `ograves.staff.world-missing` | – |
@@ -447,6 +501,7 @@ Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessa
 | `ograves.description.purge` | – |
 | `ograves.description.cleanup` | – |
 | `ograves.description.log` | – |
+| `ograves.description.history` | – |
 | `ograves.storage.same-type` | – |
 | `ograves.storage.not-configured` | `<type>` |
 | `ograves.storage.already-running` | – |
@@ -473,7 +528,7 @@ Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessa
 | `ograves.status.check.languages` | – |
 | `ograves.status.check.config` | – |
 | `ograves.status.check.dependencies` | – |
-| `ograves.status.check.integrations` | – |
+| `ograves.status.check.logging` | – |
 | `ograves.status.check.graves` | – |
 | `ograves.status.check.integrity` | – |
 | `ograves.status.no-problems` | – |
@@ -502,11 +557,11 @@ Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessa
 | `ograves.status.dependencies-none` | – |
 | `ograves.status.dependencies-missing` | `<names>`, `<type>` |
 | `ograves.status.dependencies-optional` | `<names>` |
-| `ograves.status.coreprotect-absent` | – |
-| `ograves.status.coreprotect-disabled` | `<detail>` |
-| `ograves.status.coreprotect-active` | `<detail>` |
-| `ograves.status.coreprotect-failed` | `<detail>` |
-| `ograves.status.coreprotect-failed-reason` | – |
+| `ograves.status.logging-coreprotect` / `logging-not-used` | `<version>` |
+| `ograves.status.logging-off` / `logging-missing` / `logging-api-off` | – |
+| `ograves.status.logging-too-old` | `<api>`, `<needed>` |
+| `ograves.status.logging-files-on` / `-off`, `logging-history-on` / `-off`, `logging-kept-forever` | – |
+| `ograves.status.logging-kept-days` | `<days>` |
 | `ograves.status.graves-value` | `<active>`, `<expired>` |
 | `ograves.status.graves-locked` | – |
 | `ograves.status.integrity-missing-world` | `<count>` |
@@ -533,12 +588,12 @@ Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessa
 
 ```
 Graves » Status
-  • Version: 1.0.0 on Paper 26.3 ✔
-  • Storage: SQLite · schema 1 · 3 ms ✔
+  • Version: 1.2.0 on Paper 26.3 ✔
+  • Storage: SQLite · schema 2 · 3 ms ✔
   • Language files: de, en ✔
   • Config: 1 problem ⚠ expiry.minutes = -5, using 180
-  • Dependencies: SQLite, MySQL, HikariCP 7.0.2 ✔
-  • Integrations: CoreProtect 23.1, logging ✔
+  • Dependencies: SQLite, MySQL, HikariCP 7.0.2, CoreProtect 24.1 ✔
+  • Logging: CoreProtect 24.1 · log files · grave history · kept forever ✔
   • Graves loaded: 12 active · 3 expired ✔
   • Grave integrity: No problems ✔
   OK: 7 · Warnings: 1 · Failed: 0 · 41 ms
@@ -548,7 +603,7 @@ Graves » Status
 
 | Line | Warning / failure | What to do |
 |---|---|---|
-| **Version** | ⚠ *not tested on this server version* | oGraves 1.0.0 was tested on Paper 26.3. It probably works, but test it before using it on a live server |
+| **Version** | ⚠ *not tested on this server version* | oGraves 1.2.0 was tested on Paper 26.3. It probably works, but test it before using it on a live server |
 | **Storage** | ✖ *locked: …* | The storage couldn't be opened (reason shown), or `config.yml` can't be read. Graves are locked. Fix it, then `/grave reload` |
 | | ✖ *no answer: …* / *no answer within 10 s* | The database stopped answering. Check that it runs and the network |
 | | ⚠ *slow* | A round trip took more than 500 ms. Check the database server and the connection |
@@ -561,9 +616,9 @@ Graves » Status
 | | ✖ *config.yml can't be read* | YAML syntax error; every setting uses its default and the storage stays locked. Fix the file and `/grave reload` |
 | **Dependencies** | ✖ *… missing, needed for …* | A library the active storage type needs isn't there (e.g. HikariCP for MySQL, see [Storage](#storage)) |
 | | ⚠ *… missing, only needed to migrate to it* | Only matters for `/grave storage migrate` to that type |
-| **Integrations** | ⚠ *CoreProtect: …* | CoreProtect is installed but its API can't be used (reason shown; e.g. `api-enabled: false` in CoreProtect's config, or a version older than API 10). Graves work, but tombstone blocks aren't logged |
+| **Logging** | ⚠ *CoreProtect … not used* | CoreProtect is installed but can't be used: its API is turned off (`api-enabled` in CoreProtect's config) or it is older than API 12 (CoreProtect 24.0). Graves work and the log files and history still are written; nothing goes to CoreProtect. Not having CoreProtect at all is fine |
 | **Graves loaded** | ✖ *not loaded, the storage is locked* | See the Storage line |
-| **Grave integrity** | ⚠ *in worlds that no longer exist* | Run `/grave cleanup` (this deletes them with their items; `/grave restore` them first if they matter) |
+| **Grave integrity** | ⚠ *in worlds that no longer exist* | Run `/grave cleanup` (this removes them with their items; `/grave restore` them first if they matter) |
 | | ⚠ *with a missing or changed tombstone* | Something changed the tombstone without an event (WorldEdit, `/setblock`, a rollback without CoreProtect). The items are safe: `/grave restore` them. If the original blocks came back (a rollback), the tombstone is rebuilt automatically when its chunk loads |
 | | ⚠ *with unreadable items* | The stored items can't be read (e.g. from a removed datapack). They are kept unchanged; the grave can't be looted |
 | | ⚠ *of an unknown kind, skipped* | Data from a newer oGraves; it is skipped and left as it is |
@@ -584,7 +639,18 @@ Graves » Status
 
 ## Upgrading
 
-oGraves 1.0.0 is the first release; there is nothing to upgrade yet. Future versions update `config.yml`, the language files and the storage automatically (with backups); every release with changes admins have to act on gets a section here.
+oGraves updates `config.yml`, the language files and the storage automatically on the first start of a new version, after a backup (see [Backups](#backups)).
+
+### Upgrading from 1.1 to 1.2
+
+Nothing to do; just replace the jar. What happens on the first start:
+
+- **`config.yml`** is updated to `config-version: 2` (old file in `backups/`): `integrations.coreprotect` becomes `logging.coreprotect` (your value is kept) and the new `logging.files`, `logging.history` and `logging.keep-days` are added with their defaults.
+- **The storage** is upgraded to schema/format version 2 (SQLite/YAML: a copy in `backups/`, MySQL: `_bak_` tables). Every existing grave's current contents become its "at death" snapshot.
+- **New permission** `ograves.admin.history` for `/grave history` (included in `ograves.admin.*`).
+- **Behaviour change**: graves that are emptied, restored or removed now stay in the storage as history (`/grave history`, restorable) instead of being deleted. Set `logging.history: false` for the old behaviour, or `logging.keep-days` to delete them after a while.
+- **CoreProtect**: tombstones are now logged as the player who died / took them away (before: always `#ograves`); automatic actions use `#oGraves`. Old entries keep their name. oGraves now needs CoreProtect 24.0 (API 12) or newer to log there.
+- **Language files**: new keys are added (`history.*`, `status.logging-*`, …) and the old `status.coreprotect-*` keys are removed (your old file is kept in `lang/backups/`).
 
 ## For developers
 
@@ -592,7 +658,7 @@ oGraves 1.0.0 is the first release; there is nothing to upgrade yet. Future vers
 
 - Java 25, Gradle 9.8 (wrapper included), Paper API 26.3. Classic `plugin.yml`; commands are registered through Paper's Brigadier lifecycle API, so they are not in `plugin.yml`.
 - `./gradlew build` builds `build/libs/oGraves-<version>.jar` and runs the tests. `./gradlew runServer` starts a local Paper 26.3 test server with the plugin.
-- Nothing is shaded. SQLite and MySQL drivers come with Paper; HikariCP is loaded through `plugin.yml` `libraries`. CoreProtect is used through reflection (no compile dependency).
+- Nothing is shaded. SQLite and MySQL drivers come with Paper; HikariCP is loaded through `plugin.yml` `libraries`. CoreProtect is a `compileOnly` dependency from `maven.playpro.com` (never shaded); only `log.CoreProtectLog` uses its classes, and it is only loaded when CoreProtect is there.
 - Tests: JUnit 5 + MockBukkit (a simulated Paper 26.3 server). The MySQL/MariaDB variants of the storage tests run against real databases when `OGRAVES_TEST_MARIADB` and `OGRAVES_TEST_MYSQL` are set to `host:port` (user `root`, password `test`, database `ograves_test`); otherwise they are skipped with a message.
 - GitHub Actions (`.github/workflows/build.yml`) builds and tests every push with MariaDB 11 and MySQL 8.4 service containers, uploads the jar and the test reports, and writes the build log and JUnit results to the `ci-results` branch.
 
@@ -603,17 +669,18 @@ de.drhadrian.oGraves
 ├── Main                 wiring, enable/disable, reload, the 1-second grave tick
 ├── command/             GraveCommand (the /grave tree), StorageCommands, Permissions, argument types
 ├── config/              PluginConfig (validated snapshot), ConfigReader, ConfigFile (config-version, updates)
-├── display/             DisplayManager: the floating text (non-persistent TextDisplay entities)
+├── display/             DisplayManager: the floating text and the headstone model (non-persistent display entities)
 ├── grave/               Grave, GraveRegistry (in-memory indexes), GraveService (all grave logic),
-│                        PlacementFinder, LootPlanner, BlockRules, GraveItems (item encoding), CoreProtectHook
+│                        PlacementFinder, LootPlanner, BlockRules, GraveItems (item encoding)
 ├── health/              HealthCheck framework and the checks, StatusView, Diagnostics
 ├── listener/            death, clicks and the item menu, protection, chunks/worlds, locked storage
+├── log/                 BlockLog (+ BlockLogs, CoreProtectLog: the only class using CoreProtect), ActionLog (daily files)
 ├── storage/             repositories, StorageManager, StorageMigrator, sql/ (SQLite + MySQL), yaml/
 ├── text/                Palette, Msg, Lang (translation store), Format, Texts
 └── ui/                  GraveMenus (chest menu), GraveDialogs (share picker, confirmations), OpenDialogs, Sounds
 ```
 
-`Palette`, `Msg`, `Lang`, `Format`, `Sounds`, `OpenDialogs`, the storage infrastructure and the `.health` framework are shared with the other plugins of the ecosystem and must stay identical.
+`Palette`, `Msg`, `Lang`, `Format`, `Sounds`, `OpenDialogs`, the storage infrastructure (including `SqlDialect`) and the `.health` framework (including `DependenciesCheck`) are shared with the other plugins of the ecosystem and must stay identical. 1.2.0 brought `SqlDialect` (`onConflictAdd`) and `DependenciesCheck` (optional plugins such as CoreProtect) up to the versions in oShops. The `.log` package follows oShops (`ActionLog` is the same apart from the plugin name).
 
 ### How it works inside
 
@@ -622,16 +689,18 @@ de.drhadrian.oGraves
 - **Creating a grave** clears the death drops only after the tombstone is built and the grave is registered; if anything fails before that, the grave is undone and the items drop normally.
 - **Tombstones** replace two blocks whose block data is stored and put back when the grave goes away (now, or when the chunk loads). Blocks are only put back if the tombstone is still there, so nothing someone else placed is ever overwritten. The head carries a hidden `ograves:grave` tag for the locked-storage protection.
 - **Display entities** (`DisplayManager`): the floating text and the `headstone` model (block displays described by `HeadstoneModel`, plus a text display for the engraving) are non-persistent and tagged with `ograves:grave_id`. They are spawned when a grave's chunk is loaded and removed when it unloads, on reload and on disable; any tagged entity that comes back from disk is removed as a leftover.
+- **Finished graves** (looted, restored, removed) leave the registry and the world but stay in the storage with `finished_at`/`finished_by` and their `snapshot` (the items and xp at death), unless `logging.history` is off. Only active and expired graves are loaded on start (`findLive`); `/grave history` and restoring a finished grave read the storage on demand.
+- **Logging**: every action calls `BlockLog` (CoreProtect or nothing) for the blocks it changes and writes one `ActionLog` line, after it succeeded and in the same tick. The actor is the player (`CommandSender`), or `#oGraves` (`ActionLog.AUTOMATIC`) for the console and automatic actions.
 - **Expiry** runs every second: graves past their time expire, owners in the warning window are warned once (`warned` is stored), and the countdown text is refreshed.
 - **Items** are stored with Paper's serialization (with data version) together with their slot, so they upgrade with Minecraft.
 
 ### Storage layout
 
-SQL schema version 1 (stored in `<prefix>meta`, `schema_version`); YAML format version 1 (`data/meta.yml`). Newer versions are refused; older ones will be upgraded after a backup.
+SQL schema version 2 (stored in `<prefix>meta`, `schema_version`); YAML format version 2 (`data/meta.yml`). Newer versions are refused; older ones are upgraded after a backup (1 → 2: the new grave columns, snapshot = contents, index by owner).
 
 | Table / file | Content |
 |---|---|
-| `graves` / `graves.yml` | `id`, `owner`, `owner_name`, `world`, `world_name`, `x`, `y`, `z` (the base block; the head is above), `style` (`headstone`/`wall`/`slab`), `placed_base`, `original_base`, `original_head` (block data), `contents` (items with slots), `xp`, `created_at`, `expires_at`, `state` (`active`/`expired`), `placed` (tombstone in the world), `warned`, `trusted` (`uuid=name;…`) |
+| `graves` / `graves.yml` | `id`, `owner`, `owner_name`, `world`, `world_name`, `x`, `y`, `z` (the base block; the head is above), `style` (`headstone`/`wall`/`slab`), `placed_base`, `original_base`, `original_head` (block data), `contents` (items with slots), `xp`, `created_at`, `expires_at`, `state` (`active`/`expired`, finished: `looted`/`restored`/`removed`), `placed` (tombstone in the world), `warned`, `trusted` (`uuid=name;…`), `snapshot` (items at death), `snapshot_xp`, `finished_at`, `finished_by` (name or `#oGraves`), `finished_by_uuid` |
 | `loot_log` / `loot/<yyyy-MM>.yml` | every loot: `grave_id`, `time`, `looter`, `looter_name`, `owner`, `owner_name`, `kind` (`owner`, `trusted`, `staff`, `restore`), `items`, `item_count`, `xp`, `world`, `x`, `y`, `z` |
 | `notifications` / `notifications.yml` | messages waiting for offline owners: `player`, `message` (MiniMessage, server language), `created_at` |
 

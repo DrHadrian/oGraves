@@ -153,6 +153,7 @@ ograves:
     empty: "<prefix><muted><player> has no graves."
     restore-title: "Restore again?"
     restore-body: "<warn>This grave was already <state> by <hl><player></hl> (<time>). Restoring it gives the <hl><count></hl> items it held at death to <hl><receiver></hl> again."
+    restore-stale: "<prefix><error><hl><owner></hl>'s grave was just given back by someone else. Look again with /grave history."
 
   # Feedback for staff commands
   staff:

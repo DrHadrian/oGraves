@@ -3,6 +3,39 @@
 All notable changes to oGraves. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-11-01
+
+Supported: Paper 26.3, Java 25. Optional: CoreProtect 24.0+ (API 12).
+
+### Added
+- Logging of every grave action with who did it (the player, or `#oGraves` for the console and
+  automatic actions), in up to three places, each with its own switch:
+  - CoreProtect (`logging.coreprotect`): tombstones built as the player who died, taken away as
+    whoever emptied, restored or removed them (`#oGraves` on expiry), looting as a click on the grave.
+  - Daily log files `logs/YYYY-MM-DD.log` (`logging.files`), one line per action: `GRAVE_CREATED`,
+    `GRAVE_NOT_CREATED` (with the dropped items), `GRAVE_LOOTED`, `GRAVE_EXPIRED`, `GRAVE_RESTORED`
+    (with items dropped at the receiver's feet), `GRAVE_REMOVED`, `GRAVE_EXTENDED`, `GRAVE_TRUSTED`,
+    `GRAVE_UNTRUSTED`, `GRAVE_REBUILT`.
+  - The grave history (`logging.history`): the loot log and finished graves.
+- `logging.keep-days`: deletes log files, loot entries and finished graves older than that (0 = forever).
+- Every grave keeps a snapshot of what it held at death.
+- `/grave history <player> [page]` (`ograves.admin.history`): all graves of a player, also looted,
+  restored and removed ones, with location, time, contents and who finished them, and a Restore button.
+- `/grave restore` also takes the full id of a finished grave and gives its items again from the
+  snapshot, after a confirmation.
+- Status: a Logging line (CoreProtect, files, history, retention); Dependencies lists CoreProtect.
+
+### Changed
+- Emptied, restored and removed graves stay in the storage as history instead of being deleted
+  (`logging.history: false` restores the old behaviour).
+- `integrations.coreprotect` is now `logging.coreprotect`; `config.yml` is migrated to version 2.
+- Storage schema/format 2 (upgraded automatically after a backup).
+- CoreProtect is now a compile-time optional dependency (needs CoreProtect 24.0+ instead of API 10).
+- Removal confirmations no longer say the items are deleted "for good".
+
+### Removed
+- The Integrations status line (replaced by Logging).
+
 ## [1.1.1] - 2026-10-23
 
 Supported: Paper 26.3, Java 25.

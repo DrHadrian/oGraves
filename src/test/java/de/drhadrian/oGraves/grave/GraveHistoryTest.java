@@ -137,6 +137,21 @@ class GraveHistoryTest extends PluginTestBase {
     }
 
     @Test
+    void twoStaffConfirmingTheSameGraveOnlyGiveItOnce() {
+        final Grave grave = this.die();
+        this.service().quickLoot(this.owner, grave);
+        this.owner.getInventory().clear();
+        final GraveRecord seenByBoth = this.stored(grave);
+        final PlayerMock other = this.server.addPlayer("Other");
+        other.addAttachment(this.plugin, Permissions.RESTORE, true);
+        assertTrue(this.service().restoreFinished(this.staff, seenByBoth, this.owner));
+        assertFalse(this.service().restoreFinished(other, seenByBoth, this.owner), "the second, stale confirmation is refused");
+        assertEquals(3, this.count(Material.DIAMOND));
+        assertTrue(this.service().restoreFinished(other, this.stored(grave), this.owner), "after looking again it is a deliberate second restore");
+        assertEquals(6, this.count(Material.DIAMOND));
+    }
+
+    @Test
     void restoringFinishedGravesNeedsThePermissionAndAFinishedGrave() {
         final Grave grave = this.die();
         final GraveRecord live = this.stored(grave);

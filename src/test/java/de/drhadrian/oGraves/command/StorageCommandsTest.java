@@ -25,7 +25,6 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -124,17 +123,17 @@ class StorageCommandsTest extends PluginTestBase {
     void targetWithDataNeedsConfirmation() throws InterruptedException {
         this.commands().migrate(this.admin, StorageType.SQLITE, StorageType.YAML, false);
         this.waitFor(this.admin::nextComponentMessage, "Copied and verified");
-        this.service().remove(this.console(), this.grave); // SQLite now has 0 graves, YAML still has 1
+        this.service().remove(this.console(), this.grave); // SQLite now keeps it as removed (history), YAML still has it active
 
         // The console can't see dialogs: it gets the warning and repeats the command with "confirm".
         this.commands().migrate(this.console(), StorageType.SQLITE, StorageType.YAML, false);
         final List<String> asked = this.waitFor(this.console()::nextComponentMessage, "ograves.storage.confirm-console");
         assertTrue(asked.contains("ograves.storage.confirm-body"), asked.toString());
-        assertTrue(YamlConfiguration.loadConfiguration(this.yamlGraves()).contains(this.grave.id().toString()), "nothing replaced yet");
+        assertEquals("active", YamlConfiguration.loadConfiguration(this.yamlGraves()).getString(this.grave.id() + ".state"), "nothing replaced yet");
 
         this.commands().migrate(this.console(), StorageType.SQLITE, StorageType.YAML, true);
         this.waitFor(this.console()::nextComponentMessage, "ograves.storage.finished");
-        assertFalse(YamlConfiguration.loadConfiguration(this.yamlGraves()).contains(this.grave.id().toString()), "replaced after confirm");
+        assertEquals("removed", YamlConfiguration.loadConfiguration(this.yamlGraves()).getString(this.grave.id() + ".state"), "replaced after confirm");
         final File[] backups = new File(this.plugin.getDataFolder(), "backups").listFiles();
         assertNotNull(backups);
         assertTrue(java.util.Arrays.stream(backups).anyMatch(f -> f.getName().startsWith("yaml-before-migration-")), "target backed up");

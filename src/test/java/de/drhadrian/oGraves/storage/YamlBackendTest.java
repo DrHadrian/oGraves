@@ -126,4 +126,50 @@ class YamlBackendTest {
             assertFalse(files.anyMatch(p -> p.getFileName().toString().endsWith(".tmp")));
         }
     }
+
+    /** Files written by oGraves 1.0/1.1 (format 1): upgraded after a backup, every grave kept, its contents become its snapshot. */
+    @Test
+    void format1IsUpgradedAfterABackup() throws Exception {
+        final String id = UUID.randomUUID().toString();
+        final String owner = UUID.randomUUID().toString();
+        Files.createDirectories(this.data("").toPath());
+        Files.writeString(this.data("meta.yml").toPath(), "format-version: 1\nnext-loot-id: 1\nnext-notification-id: 1\n");
+        Files.writeString(this.data("graves.yml").toPath(), id + """
+            :
+              owner: %s
+              owner-name: Steve
+              world: %s
+              world-name: world
+              x: 1
+              y: 64
+              z: 2
+              style: wall
+              placed-base: minecraft:stone_brick_wall[up=true]
+              original-base: minecraft:air
+              original-head: minecraft:air
+              contents: AQAA
+              xp: 9
+              created-at: 100
+              expires-at: 200
+              state: expired
+              placed: false
+              warned: true
+              trusted: ''
+            """.formatted(owner, UUID.randomUUID()), StandardCharsets.UTF_8);
+        try (StorageBackend backend = this.open()) {
+            final GraveRecord grave = backend.graves().find(UUID.fromString(id)).join();
+            assertEquals("expired", grave.state());
+            assertEquals(java.util.Arrays.toString(grave.contents()), java.util.Arrays.toString(grave.snapshot()), "snapshot = contents");
+            assertEquals(9, grave.snapshotXp());
+            assertEquals(0L, grave.finishedAt());
+            assertEquals("", grave.finishedBy());
+            assertEquals(null, grave.finishedById());
+            assertEquals(1, backend.graves().findLive().join().size());
+        }
+        assertEquals(2, YamlConfiguration.loadConfiguration(this.data("meta.yml")).getInt("format-version"));
+        assertEquals("AQAA", YamlConfiguration.loadConfiguration(this.data("graves.yml")).getString(id + ".snapshot"), "written out");
+        final File[] backups = new File(this.folder, "backups").listFiles((dir, name) -> name.startsWith("yaml-format-v1-"));
+        assertTrue(backups != null && backups.length == 1, "backed up first");
+        assertTrue(new File(backups[0], "graves.yml").isFile());
+    }
 }

@@ -27,6 +27,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.Locale;
 import java.util.function.Supplier;
 
@@ -391,5 +392,66 @@ class CommandTreeTest extends PluginTestBase {
         this.plugin.saveConfig();
         this.run("grave reload", this.as(this.guest));
         this.waitFor(this.chat(this.guest), "Reloaded with 1 problems. Run /grave status for details.");
+    }
+
+    // ------------------------------------------------------------------ grave history
+
+    @Test
+    void historyIsOnlyThereWithItsPermission() {
+        assertThrows(CommandSyntaxException.class, () -> this.run("grave history Owner", this.as(this.guest)));
+    }
+
+    @Test
+    void historyListsOpenAndFinishedGravesNewestFirstWithARestoreButton() throws Exception {
+        this.service().quickLoot(this.owner, this.grave); // finished: looted by the owner
+        this.owner.teleport(new Location(this.world, 4.5, 5, 0.5));
+        this.server.getPluginManager().callEvent(new PlayerDeathEvent(this.owner, DamageSource.builder(DamageType.GENERIC).build(),
+            new ArrayList<>(List.of(new ItemStack(Material.EMERALD, 2))), 0, Component.text("died"), true));
+        this.grant(this.guest, Permissions.HISTORY, Permissions.RESTORE);
+        this.run("grave history Owner", this.as(this.guest));
+        final List<String> lines = this.waitFor(this.chat(this.guest), "Grave history of Owner");
+        final int header = lines.indexOf(lines.stream().filter(l -> l.contains("Grave history of Owner")).findFirst().orElseThrow());
+        assertEquals("Graves » Grave history of Owner (page 1 of 1, 2 in total)", lines.get(header));
+        final List<String> entries = lines.subList(header + 1, lines.size());
+        assertTrue(entries.size() >= 2, lines.toString());
+        assertTrue(entries.get(0).contains("4, 5, 0") && entries.get(0).contains("· 2 items · open [Restore]"), entries.get(0));
+        assertTrue(entries.get(1).contains("0, 5, 0") && entries.get(1).contains("· 8 items · looted by Owner,"), "the items it held at death: "
+            + entries.get(1));
+        assertTrue(entries.get(1).endsWith("[Restore]"), entries.get(1));
+    }
+
+    @Test
+    void restoringAFinishedGraveFromTheConsoleNeedsConfirmAndGivesTheSnapshot() throws Exception {
+        this.service().quickLoot(this.owner, this.grave);
+        this.owner.getInventory().clear();
+        final ConsoleCommandSenderMock console = (ConsoleCommandSenderMock) this.server.getConsoleSender();
+        while (console.nextComponentMessage() != null) {
+            // drop earlier output
+        }
+        final java.util.function.Supplier<String> consoleChat = () -> {
+            final Component next = console.nextComponentMessage();
+            return next == null ? null : plain(next);
+        };
+        this.run("grave restore " + this.grave.id(), this.console());
+        final List<String> asked = this.waitFor(consoleChat, "Repeat the command with confirm");
+        assertTrue(asked.stream().anyMatch(l -> l.contains("This grave was already looted by Owner") && l.contains("8 items it held at death to Owner")),
+            asked.toString());
+        assertFalse(this.owner.getInventory().contains(Material.DIAMOND), "nothing given yet");
+
+        this.run("grave restore " + this.grave.id() + " confirm", this.console());
+        this.waitFor(consoleChat, "Gave the items from Owner's grave to Owner.");
+        assertTrue(this.owner.getInventory().contains(Material.DIAMOND, 3));
+        assertTrue(this.owner.getInventory().contains(Material.BREAD, 5));
+        this.service().storage().flush().join();
+        assertEquals("restored", this.service().storage().graves().find(this.grave.id()).join().state());
+    }
+
+    @Test
+    void anUnknownFullIdIsReportedWhenTheCommandRuns() throws Exception {
+        this.grant(this.guest, Permissions.RESTORE);
+        final UUID unknown = UUID.randomUUID();
+        this.run("grave restore " + unknown, this.as(this.guest));
+        this.waitFor(this.chat(this.guest), "No grave found for " + unknown);
+        assertThrows(CommandSyntaxException.class, () -> this.run("grave restore abc", this.as(this.guest)), "short ids must be loaded graves");
     }
 }

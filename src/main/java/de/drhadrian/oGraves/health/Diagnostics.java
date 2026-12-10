@@ -19,7 +19,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Runs the health checks: the fast ones on enable and after a reload (console summary, and the
- * reload reply), all of them for {@code /grave status}. Results are applied on the main thread.
+ * reload reply), all of them for {@code /grave status}. Results are applied on the global thread.
  */
 public final class Diagnostics {
 
@@ -95,7 +95,7 @@ public final class Diagnostics {
         });
     }
 
-    /** Completes on the main thread (directly if the run already finished there). */
+    /** Completes on the global thread (directly if the run already finished there). */
     private CompletableFuture<HealthReport> onMain(final CompletableFuture<HealthReport> run) {
         if (run.isDone()) {
             return run;
@@ -106,7 +106,8 @@ public final class Diagnostics {
                 result.cancel(false);
                 return;
             }
-            this.plugin.getServer().getScheduler().runTask(this.plugin, () -> {
+            // The global thread (Paper: main thread; Folia: global region); the classic scheduler doesn't exist on Folia.
+            this.plugin.getServer().getGlobalRegionScheduler().execute(this.plugin, () -> {
                 if (error != null) {
                     result.completeExceptionally(error);
                 } else {

@@ -1,13 +1,14 @@
 package de.drhadrian.oGraves.ui;
 
+import de.drhadrian.oGraves.Threads;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.time.Duration;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.LongSupplier;
 
 /**
@@ -19,7 +20,7 @@ public final class OpenDialogs {
 
     static final long LIFETIME_MILLIS = Duration.ofMinutes(10).toMillis();
 
-    private final Map<UUID, Long> openedAt = new HashMap<>();
+    private final Map<UUID, Long> openedAt = new ConcurrentHashMap<>(); // touched from several threads (Folia)
     private final LongSupplier clock;
 
     public OpenDialogs() {
@@ -43,7 +44,7 @@ public final class OpenDialogs {
     public void closeFor(final Player player) {
         final Long opened = this.openedAt.remove(player.getUniqueId());
         if (opened != null && this.clock.getAsLong() - opened < LIFETIME_MILLIS && player.isOnline()) {
-            player.closeDialog();
+            Threads.forPlayer(player, player::closeDialog); // touches the player: on their own thread (Folia)
         }
     }
 

@@ -24,9 +24,16 @@ public final class Sounds {
     public static final Sound OPEN = sound("block.note_block.chime", 0.3f, 1.2f);
     /** The player received something (items, payment, invite). */
     public static final Sound RECEIVE = sound("block.note_block.pling", 0.4f, 1.6f);
+    /** A player reached a milestone. */
+    public static final Sound MILESTONE = sound("entity.player.levelup", 0.3f, 1.2f);
+    /** The whole server reached a community goal: a soft, swelling beacon sound for everyone online. */
+    public static final Sound COMMUNITY_GOAL = sound("block.beacon.activate", 0.25f, 1.2f);
+
+    /** A very quiet tick when the selection moves onto another option (radial menus); never for anything else. */
+    public static final Sound HOVER = sound("ui.button.click", 0.12f, 1.9f);
 
     /** Every sound above. */
-    public static final List<Sound> ALL = List.of(SUCCESS, ERROR, WARN, CLICK, OPEN, RECEIVE);
+    public static final List<Sound> ALL = List.of(SUCCESS, ERROR, WARN, CLICK, OPEN, RECEIVE, MILESTONE, COMMUNITY_GOAL, HOVER);
 
     private Sounds() {
     }

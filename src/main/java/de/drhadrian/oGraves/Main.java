@@ -58,6 +58,8 @@ public class Main extends JavaPlugin {
     public static final String NAMESPACE = "ograves";
     private static final String UNREADABLE_CONFIG = "config.yml can't be read, so the storage settings are unknown";
 
+    /** Where code runs (Paper's main thread, or Folia's regions); see Threads and README "Threads". */
+    private Threads threads;
     private StorageManager storage;
     private StorageCommands migrations;
     private Format format;
@@ -84,6 +86,8 @@ public class Main extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        this.threads = new Threads(this);
+        Threads.install(this.threads);
         this.configFile = new ConfigFile(new File(this.getDataFolder(), "config.yml"), this.bundledConfig(), this.getSLF4JLogger());
         final Loaded loaded = this.loadConfig();
         final PluginConfig config = loaded.config();
@@ -284,6 +288,12 @@ public class Main extends JavaPlugin {
         if (this.actionLog != null) {
             this.actionLog.close(); // writes every queued line first
         }
+        Threads.install(null);
+    }
+
+    /** Where code runs; for subclasses in tests. */
+    protected Threads threads() {
+        return this.threads;
     }
 
     /** The floating texts. Overridden in tests, where MockBukkit can't simulate display entities. */

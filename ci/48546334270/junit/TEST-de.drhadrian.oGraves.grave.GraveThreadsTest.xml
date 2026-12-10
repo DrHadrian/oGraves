@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.GraveThreadsTest" tests="11" skipped="1" failures="0" errors="0" timestamp="2026-12-10T12:32:44.304Z" hostname="runnervm5g69j" time="2.282">
+  <properties/>
+  <testcase name="whileItemsAreOnTheirWayTheGraveCantExpireOrBeRemoved()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.064"/>
+  <testcase name="theTickHandsEveryGraveToItsThread()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.687"/>
+  <testcase name="aLootOnAThreadThatDoesntOwnTheGraveIsRefused()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.117"/>
+  <testcase name="aRestoreToAPlayerWhoLeftKeepsTheItemsInTheGrave()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.03"/>
+  <testcase name="trustFromAnotherThreadIsAppliedOnTheGravesNextTick()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.382"/>
+  <testcase name="aTakeFromAMenuInAnotherRegionArrivesInTwoSteps()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.22"/>
+  <testcase name="aGraveInAnUnloadedChunkBelongsToTheGlobalThread()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.308">
+    <skipped message="org.mockbukkit.mockbukkit.exception.UnimplementedOperationException: Not implemented" type="org.mockbukkit.mockbukkit.exception.UnimplementedOperationException">org.mockbukkit.mockbukkit.exception.UnimplementedOperationException: Not implemented
+	at org.mockbukkit.mockbukkit.world.WorldMock.getChunkAtAsync(WorldMock.java:1115)
+	at org.bukkit.World.getChunkAtAsync(World.java:1579)
+	at org.bukkit.World.getChunkAtAsync(World.java:1557)
+	at de.drhadrian.oGraves.grave.GraveService.restoreBlocksSoon(GraveService.java:675)
+	at de.drhadrian.oGraves.grave.GraveService.expire(GraveService.java:1329)
+	at de.drhadrian.oGraves.grave.GraveService.tick(GraveService.java:1298)
+	at de.drhadrian.oGraves.grave.GraveService.lambda$tick$0(GraveService.java:1286)
+	at de.drhadrian.oGraves.grave.GraveService.onGraveThread(GraveService.java:202)
+	at de.drhadrian.oGraves.grave.GraveService.lambda$onGraveThread$1(GraveService.java:209)
+	at org.mockbukkit.mockbukkit.scheduler.ScheduledTask.run(ScheduledTask.java:177)
+	at org.mockbukkit.mockbukkit.scheduler.BukkitSchedulerMock.lambda$wrapTask$0(BukkitSchedulerMock.java:76)
+	at org.mockbukkit.mockbukkit.scheduler.BukkitSchedulerMock.processTasks(BukkitSchedulerMock.java:216)
+	at org.mockbukkit.mockbukkit.scheduler.BukkitSchedulerMock.performOneTick(BukkitSchedulerMock.java:257)
+	at de.drhadrian.oGraves.grave.GraveThreadsTest.ticksUntil(GraveThreadsTest.java:87)
+	at de.drhadrian.oGraves.grave.GraveThreadsTest.aGraveInAnUnloadedChunkBelongsToTheGlobalThread(GraveThreadsTest.java:167)
+</skipped>
+  </testcase>
+  <testcase name="aRestoreFromAnotherThreadIsDoneOnTheGravesThread()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.057"/>
+  <testcase name="onDisableItemsOnTheirWayGoBackIntoTheirGraveAndAreSaved()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.029"/>
+  <testcase name="aTakeForAViewerWhoLeftPutsTheStackBack()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.336"/>
+  <testcase name="aDeathWhereThisThreadOwnsNoBlockGetsNoGraveAndKeepsItsDrops()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.045"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

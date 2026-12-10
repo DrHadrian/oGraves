@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.config.ConfigDefaultsTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-10T12:32:40.961Z" hostname="runnervm5g69j" time="0.293">
+  <properties/>
+  <testcase name="bundledConfigLoadsWithoutWarnings()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.052"/>
+  <testcase name="baseBlocksAreABarrierAWallPostAndATopSlab()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.043"/>
+  <testcase name="bundledConfigIsAtTheCurrentVersion()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.052"/>
+  <testcase name="thePluginStartsWithoutConfigProblems()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.034"/>
+  <testcase name="defaultsAreTheDocumentedOnes()" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.045"/>
+  <testcase name="freshCopyNeedsNoUpdate(Path)" classname="de.drhadrian.oGraves.config.ConfigDefaultsTest" time="0.059"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

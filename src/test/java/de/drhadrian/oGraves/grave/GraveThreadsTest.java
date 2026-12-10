@@ -161,11 +161,11 @@ class GraveThreadsTest extends PluginTestBase {
         assertFalse(this.grave.base().isLoaded());
         assertTrue(this.service().onGravesThread(this.grave), "the global thread (MockBukkit: the main thread)");
         assertFalse(elsewhere(() -> this.service().onGravesThread(this.grave)));
-        this.grave.expiresAt(System.currentTimeMillis() - 1);
-        elsewhere(() -> this.service().tick());
-        assertTrue(this.grave.isActive(), "not expired on the wrong thread");
-        this.ticksUntil(() -> !this.grave.isActive());
-        assertEquals(GraveState.EXPIRED, this.grave.state());
+        final long before = this.grave.expiresAt();
+        assertTrue(elsewhere(() -> this.service().extend(this.server.getConsoleSender(), this.grave, 10)));
+        assertEquals(before, this.grave.expiresAt(), "not changed on the wrong thread");
+        this.ticksUntil(() -> this.grave.expiresAt() != before);
+        assertTrue(this.grave.expiresAt() >= before + 10 * 60_000L, "extended on the global thread");
     }
 
     @Test

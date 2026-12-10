@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.log.GraveActionLogTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-10T12:15:25.635Z" hostname="runnervm5g69j" time="0.376">
+  <properties/>
+  <testcase name="thePluginWritesItsOwnDailyFile()" classname="de.drhadrian.oGraves.log.GraveActionLogTest" time="0.036"/>
+  <testcase name="expiryIsLoggedAsOGravesWithWhatIsKeptForTheStaff()" classname="de.drhadrian.oGraves.log.GraveActionLogTest" time="0.05"/>
+  <testcase name="refusedActionsWriteNothing()" classname="de.drhadrian.oGraves.log.GraveActionLogTest" time="0.037"/>
+  <testcase name="turnedOffNothingIsWrittenAndTheActionsStillWork()" classname="de.drhadrian.oGraves.log.GraveActionLogTest" time="0.032"/>
+  <testcase name="aDeathWithoutRoomIsLoggedWithTheDroppedItems()" classname="de.drhadrian.oGraves.log.GraveActionLogTest" time="0.102"/>
+  <testcase name="removingAndRestoringNameTheStaffAndTheReceiver()" classname="de.drhadrian.oGraves.log.GraveActionLogTest" time="0.069"/>
+  <testcase name="creatingAndLootingAGrave()" classname="de.drhadrian.oGraves.log.GraveActionLogTest" time="0.041"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

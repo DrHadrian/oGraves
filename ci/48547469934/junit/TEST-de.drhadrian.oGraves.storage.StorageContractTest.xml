@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.storage.StorageContractTest" tests="40" skipped="0" failures="0" errors="0" timestamp="2026-12-10T12:40:00.296Z" hostname="runnervm5g69j" time="2.466">
+  <properties/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.009"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.01"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.048"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.176"/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.016"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.014"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.091"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.653"/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.005"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.041"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.028"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.052"/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.006"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.082"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.03"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.155"/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.012"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.032"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.028"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.14"/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.127"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.027"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.061"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.104"/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.014"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.011"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.035"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.054"/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.009"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.009"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.037"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.066"/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.004"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.007"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.02"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.043"/>
+  <testcase name="[1] YAML" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.011"/>
+  <testcase name="[2] SQLITE" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.013"/>
+  <testcase name="[3] MARIADB" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.036"/>
+  <testcase name="[4] MYSQL" classname="de.drhadrian.oGraves.storage.StorageContractTest" time="0.087"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

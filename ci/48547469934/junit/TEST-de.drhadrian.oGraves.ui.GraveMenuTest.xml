@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.ui.GraveMenuTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-10T12:40:09.427Z" hostname="runnervm5g69j" time="0.505">
+  <properties/>
+  <testcase name="clicksInTheOwnInventoryAndOnFillerDoNothing()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.043"/>
+  <testcase name="untrustedPlayersAreRefusedEvenWithAStaleMenu()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.045"/>
+  <testcase name="pagesAndClose()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.06"/>
+  <testcase name="opensWithItemsFillerAndNavigation()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.036"/>
+  <testcase name="shiftClicksNumberKeysAndDoubleClicksAreHandledTheSameWay()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.052"/>
+  <testcase name="twoViewersCantBothTakeTheLastItem()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.131"/>
+  <testcase name="menusCloseOnReloadAndDisable()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.052"/>
+  <testcase name="draggingIsCancelled()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.044"/>
+  <testcase name="clickingAnItemTakesIt()" classname="de.drhadrian.oGraves.ui.GraveMenuTest" time="0.037"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

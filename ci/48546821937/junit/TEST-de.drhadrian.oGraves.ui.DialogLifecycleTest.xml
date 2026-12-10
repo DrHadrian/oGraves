@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.ui.DialogLifecycleTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-10T12:35:50.227Z" hostname="runnervmr193z" time="0.393">
+  <properties/>
+  <testcase name="errorsInButtonsAreReportedNotThrown()" classname="de.drhadrian.oGraves.ui.DialogLifecycleTest" time="0.046"/>
+  <testcase name="answeredDialogsAreNotClosedAgain()" classname="de.drhadrian.oGraves.ui.DialogLifecycleTest" time="0.035"/>
+  <testcase name="closingTwiceSendsOnlyOneClose()" classname="de.drhadrian.oGraves.ui.DialogLifecycleTest" time="0.05"/>
+  <testcase name="closedOnReload()" classname="de.drhadrian.oGraves.ui.DialogLifecycleTest" time="0.064"/>
+  <testcase name="closedOnWorldChange()" classname="de.drhadrian.oGraves.ui.DialogLifecycleTest" time="0.033"/>
+  <testcase name="closedOnDeath()" classname="de.drhadrian.oGraves.ui.DialogLifecycleTest" time="0.064"/>
+  <testcase name="closedWhenThePluginStops()" classname="de.drhadrian.oGraves.ui.DialogLifecycleTest" time="0.037"/>
+  <testcase name="forgottenOnQuitWithoutSendingAnything()" classname="de.drhadrian.oGraves.ui.DialogLifecycleTest" time="0.032"/>
+  <testcase name="dialogsOlderThanTheirLifetimeAreAssumedClosed()" classname="de.drhadrian.oGraves.ui.DialogLifecycleTest" time="0.026"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

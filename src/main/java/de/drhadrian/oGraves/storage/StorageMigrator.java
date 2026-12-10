@@ -12,7 +12,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Copies every record from one backend to another and proves the copy is complete. Blocking: run it
- * on its own thread, never the main thread. The source is only read; the target is backed up first
+ * on its own thread, never the global thread. The source is only read; the target is backed up first
  * (if it has data), filled inside its import (one SQL transaction, or in memory for YAML), verified
  * record by record, and only then committed. Any problem rolls the target back.
  */

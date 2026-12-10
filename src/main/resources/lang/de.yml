@@ -46,6 +46,8 @@ ograves:
     expired: "<prefix><error>Dieses Grab ist abgelaufen. Seine Items werden für das Team aufbewahrt."
     gone: "<prefix><error>Dieses Grab gibt es nicht mehr."
     unreadable: "<prefix><error>Die Items in diesem Grab können nicht gelesen werden. Bitte melde das einem Admin."
+    too-far: "<prefix><error>Du bist zu weit vom Grab entfernt."
+    busy: "<prefix><warn>Gerade werden Items aus diesem Grab übergeben. Bitte versuche es gleich noch einmal."
     break-own: "<prefix><error>Gräber kann man nicht abbauen. Mach einen Rechtsklick darauf, um deine Items zurückzubekommen."
 
   # Items zurückholen
@@ -154,6 +156,7 @@ ograves:
     restore-title: "Noch einmal zurückgeben?"
     restore-body: "<warn>Dieses Grab wurde schon von <hl><player></hl> <state> (<time>). Wenn du es zurückgibst, bekommt <hl><receiver></hl> die <hl><count></hl> Items vom Zeitpunkt des Todes noch einmal."
     restore-stale: "<prefix><error>Das Grab von <hl><owner></hl> wurde gerade von jemand anderem zurückgegeben. Schau mit /grave history noch einmal nach."
+    receiver-left: "<prefix><error><hl><player></hl> ist gegangen, bevor die Items ankamen. Es wurde nichts übergeben."
 
   # Rückmeldungen für Team-Befehle
   staff:
@@ -163,6 +166,7 @@ ograves:
     no-tombstone: "<prefix><error>Dieses Grab hat keinen Grabstein mehr (es ist abgelaufen)."
     teleported: "<prefix><success>Zum Grab von <hl><owner></hl> teleportiert."
     owner-offline: "<prefix><error><hl><owner></hl> ist offline. Gib an, wer die Items bekommt: /grave restore <id> Name"
+    receiver-left: "<prefix><error><hl><player></hl> ist gegangen, bevor die Items ankamen. Sie bleiben im Grab."
     restored: "<prefix><success>Die Items aus dem Grab von <hl><owner></hl> wurden an <hl><player></hl> gegeben."
     restored-to-you: "<prefix><success>Du hast die Items aus dem Grab von <hl><owner></hl> bekommen."
     dropped: "<prefix><warn>Dein Inventar war voll: <hl><count></hl> Items liegen zu deinen Füßen."

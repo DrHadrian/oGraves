@@ -9,7 +9,7 @@ import java.util.concurrent.CompletableFuture;
  * repositories, never which backend is active.
  *
  * <p>Every operation of a backend runs in order on one storage thread, so writes keep their order
- * and the main thread never waits on I/O (except for the initial load).
+ * and no game thread ever waits on I/O (except for the initial load).
  */
 public interface StorageBackend extends AutoCloseable {
 

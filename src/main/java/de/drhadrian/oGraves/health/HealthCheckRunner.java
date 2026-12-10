@@ -25,7 +25,7 @@ public final class HealthCheckRunner {
     private final LongSupplier nanoClock;
     private final List<HealthCheck> checks = new ArrayList<>();
 
-    /** @param async runs blocking checks off the main thread (e.g. the server's async scheduler) */
+    /** @param async runs blocking checks off the game threads (e.g. the server's async scheduler) */
     public HealthCheckRunner(final String namespace, final Logger logger, final Executor async) {
         this(namespace, logger, async, System::nanoTime);
     }
@@ -48,7 +48,7 @@ public final class HealthCheckRunner {
     /**
      * Runs the fast checks (or all of them). Non-blocking checks run right away on the calling
      * thread, blocking ones on the async executor. The future may complete on an async thread, so
-     * hop back to the main thread before touching the server.
+     * hop back to the global thread before touching the server.
      */
     public CompletableFuture<HealthReport> run(final boolean includeSlow) {
         final long start = this.nanoClock.getAsLong();

@@ -1,5 +1,6 @@
 package de.drhadrian.oGraves.listener;
 
+import de.drhadrian.oGraves.Threads;
 import de.drhadrian.oGraves.grave.Grave;
 import de.drhadrian.oGraves.grave.GraveService;
 import de.drhadrian.oGraves.text.Msg;
@@ -138,7 +139,7 @@ public final class GraveListener implements Listener {
                     this.service.takeFromMenu(player, menu.graveId(), GraveMenus.indexOf(menu, slot), event.getCurrentItem());
                 }
             } else if (slot == GraveMenus.CLOSE) {
-                player.playSound(Sounds.CLICK);
+                Threads.forPlayer(player, () -> player.playSound(Sounds.CLICK));
                 this.menus.closeFor(player);
             } else if (slot == GraveMenus.PREVIOUS && menu.page() > 0) {
                 this.menus.turn(player, menu, -1);

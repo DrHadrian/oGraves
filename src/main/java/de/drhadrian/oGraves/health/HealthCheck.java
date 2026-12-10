@@ -18,7 +18,7 @@ public interface HealthCheck {
     }
 
     /**
-     * True when the check does I/O (database, files); it then runs off the main thread. Other
+     * True when the check does I/O (database, files); it then runs off the game threads. Other
      * checks run on the thread that started the run, so they may read server state.
      */
     default boolean blocking() {

@@ -171,6 +171,7 @@ class GraveHistoryTest extends PluginTestBase {
         final Grave open = this.die();
         this.plugin.reload();
         this.plugin.reloadStorage(true);
+        awaitGravesLoaded(this.server, this.service().storage());
         assertEquals(List.of(open.id()), this.service().registry().all().stream().map(Grave::id).toList());
         assertNotNull(this.stored(looted), "still in the storage");
     }

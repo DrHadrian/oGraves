@@ -269,7 +269,7 @@ public class Main extends JavaPlugin {
             this.dialogs.open().closeAll();
         }
         if (this.service != null) {
-            this.service.menus().closeEverything();
+            this.service.menus().closeEverythingNow();
         }
         if (this.translations != null) {
             this.translations.unload();
@@ -279,6 +279,9 @@ public class Main extends JavaPlugin {
         }
         if (this.migrations != null) {
             this.migrations.cancelRunning();
+        }
+        if (this.service != null) {
+            this.service.returnHandOvers(); // items on their way to a player go back into their grave first
         }
         if (this.storage != null) {
             this.storage.close(); // finishes every queued write first
@@ -296,7 +299,7 @@ public class Main extends JavaPlugin {
 
     /** The floating texts. Overridden in tests, where MockBukkit can't simulate display entities. */
     protected DisplayManager createDisplays(final Texts texts, final PluginConfig config) {
-        return new DisplayManager(this, texts, config);
+        return new DisplayManager(this, this.threads, texts, config);
     }
 
     /** How item names are rendered. Overridden in tests, where MockBukkit lacks {@code effectiveName()}. */
@@ -306,7 +309,8 @@ public class Main extends JavaPlugin {
 
     /**
      * {@code /grave reload}: checks the permission itself, since commands can also come from other
-     * sources. Replies once the startup checks ran again ({@code reloaded} or
+     * sources. The reload runs on the global thread (a player's command arrives on their region's
+     * thread on Folia) and replies once the startup checks ran again ({@code reloaded} or
      * {@code reloaded-with-problems}).
      */
     public boolean reload(final CommandSender actor) {
@@ -318,15 +322,22 @@ public class Main extends JavaPlugin {
             this.service.checkWritable(actor); // "data is being migrated, try again in a moment"
             return false;
         }
-        this.reload();
-        this.getSLF4JLogger().info(actor.getName() + " reloaded the configuration.");
-        this.diagnostics.afterReload(actor);
+        this.threads.onGlobal(() -> {
+            if (this.storage.state() == StorageManager.State.MIGRATING) {
+                this.service.checkWritable(actor);
+                return;
+            }
+            this.reload();
+            this.getSLF4JLogger().info(actor.getName() + " reloaded the configuration.");
+            this.diagnostics.afterReload(actor);
+        });
         return true;
     }
 
     /**
      * Re-reads config.yml and the lang files. If the storage settings changed (or the storage was
      * locked), the old backend is flushed and closed and the graves are loaded from the new one.
+     * Global thread.
      */
     public void reload() {
         this.dialogs.open().closeAll();
@@ -346,9 +357,11 @@ public class Main extends JavaPlugin {
         if (this.actionLog != null) {
             this.actionLog.enabled(config.logFiles());
         }
-        this.reopenStorage(loaded.storage(), false);
-        this.displays.hideAll();
-        this.service.showLoaded();
+        if (!this.reopenStorage(loaded.storage(), false)) {
+            // Same storage: the loaded graves stay, only their texts are drawn again.
+            this.displays.hideAll();
+            this.service.showLoaded();
+        }
         this.deleteOldLogs(); // a new keep-days takes effect right away
     }
 
@@ -364,20 +377,41 @@ public class Main extends JavaPlugin {
         }
         final StorageSettings settings = this.configReadable
             ? StorageSettings.load(this.getConfig(), this.getDataFolder(), this.getSLF4JLogger()) : current;
-        this.reopenStorage(settings, force);
-        this.displays.hideAll();
-        this.service.showLoaded();
+        if (!this.reopenStorage(settings, force)) {
+            this.displays.hideAll();
+            this.service.showLoaded();
+        }
     }
 
-    private void reopenStorage(final StorageSettings settings, final boolean force) {
+    /**
+     * Global thread. Reopens the storage when needed and then loads the graves from it: they are read
+     * on the storage thread while writes wait ("data is being migrated"), and swapped in on the
+     * global thread, so no game thread waits for the storage and the old graves stay protected until
+     * the new ones are in (as in oShops). Returns true if the storage was reopened.
+     */
+    private boolean reopenStorage(final StorageSettings settings, final boolean force) {
         if (force) {
             this.storage.close();
         }
-        if (this.storage.reopen(settings)) {
-            this.service.clearLoaded();
-            if (!this.storage.locked()) {
-                this.service.loadAll();
-            }
+        if (!this.storage.reopen(settings)) {
+            return false;
         }
+        if (this.storage.locked()) {
+            this.service.clearLoaded(); // tombstones stay protected by their hidden tag
+            return true;
+        }
+        final boolean froze = this.storage.freeze();
+        this.service.readAll().whenCompleteAsync((rows, error) -> {
+            if (froze) {
+                this.storage.unfreeze();
+            }
+            if (error != null) {
+                this.getSLF4JLogger().error("Could not load the graves from the storage; the graves loaded before stay active", error);
+                return;
+            }
+            this.service.apply(rows);
+            this.service.showLoaded();
+        }, this.threads.global());
+        return true;
     }
 }

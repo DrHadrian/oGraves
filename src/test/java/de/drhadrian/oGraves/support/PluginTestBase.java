@@ -2,6 +2,7 @@ package de.drhadrian.oGraves.support;
 
 import de.drhadrian.oGraves.Main;
 import de.drhadrian.oGraves.grave.GraveService;
+import de.drhadrian.oGraves.storage.StorageManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.mockbukkit.mockbukkit.MockBukkit;
@@ -29,6 +30,31 @@ public abstract class PluginTestBase {
     @AfterEach
     void stopServer() {
         MockBukkit.unmock();
+    }
+
+    /**
+     * Reloads and waits until graves from a newly opened storage are in: they are read on the storage
+     * thread (writes wait meanwhile) and swapped in on the next tick of the global thread.
+     */
+    protected void reloadAndWait() {
+        this.plugin.reload();
+        awaitGravesLoaded(this.server, this.service().storage());
+    }
+
+    public static void awaitGravesLoaded(final ServerMock server, final StorageManager storage) {
+        final long deadline = System.currentTimeMillis() + 30_000;
+        while (storage.state() == StorageManager.State.MIGRATING) {
+            if (System.currentTimeMillis() > deadline) {
+                throw new AssertionError("the graves were not loaded within 30 s");
+            }
+            server.getScheduler().performOneTick();
+            try {
+                Thread.sleep(5);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError(e);
+            }
+        }
     }
 
     /** The plugin's service. Read through reflection so production code needs no test-only getters. */

@@ -7,29 +7,32 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * In-memory index of all graves: by id, and for graves whose tombstone is in the world also by
- * block (base and head) and by chunk. Main thread only.
+ * block (base and head) and by chunk.
+ *
+ * <p>Every region thread reads it ("is there a grave at this block?") without hopping (Folia), so
+ * the maps are concurrent; changes are synchronized, so an index never sees a grave half moved
+ * (different regions change different graves at the same time). Same as oShops' registry.
  */
 public final class GraveRegistry {
 
-    private final Map<UUID, Grave> byId = new HashMap<>();
-    private final Map<BlockPos, Grave> byBlock = new HashMap<>();
-    private final Map<BlockPos.ChunkPos, Set<Grave>> byChunk = new HashMap<>();
+    private final Map<UUID, Grave> byId = new ConcurrentHashMap<>();
+    private final Map<BlockPos, Grave> byBlock = new ConcurrentHashMap<>();
+    private final Map<BlockPos.ChunkPos, Set<Grave>> byChunk = new ConcurrentHashMap<>();
 
-    public void add(final Grave grave) {
+    public synchronized void add(final Grave grave) {
         this.byId.put(grave.id(), grave);
         this.index(grave);
     }
 
-    public void remove(final Grave grave) {
+    public synchronized void remove(final Grave grave) {
         this.unindex(grave);
         this.byId.remove(grave.id());
     }
@@ -38,16 +41,16 @@ public final class GraveRegistry {
      * Indexes the tombstone blocks while {@link Grave#placed()} is true. Call {@link #unindex}
      * before changing that flag and this afterwards.
      */
-    public void index(final Grave grave) {
+    public synchronized void index(final Grave grave) {
         if (!grave.placed()) {
             return;
         }
         this.byBlock.put(grave.base(), grave);
         this.byBlock.put(grave.head(), grave);
-        this.byChunk.computeIfAbsent(grave.base().chunk(), k -> new HashSet<>()).add(grave);
+        this.byChunk.computeIfAbsent(grave.base().chunk(), k -> ConcurrentHashMap.newKeySet()).add(grave);
     }
 
-    public void unindex(final Grave grave) {
+    public synchronized void unindex(final Grave grave) {
         this.byBlock.remove(grave.base(), grave);
         this.byBlock.remove(grave.head(), grave);
         final Set<Grave> set = this.byChunk.get(grave.base().chunk());

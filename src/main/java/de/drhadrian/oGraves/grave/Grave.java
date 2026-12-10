@@ -4,7 +4,6 @@ import de.drhadrian.oGraves.storage.GraveRecord;
 import org.bukkit.entity.Player;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +11,13 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * A grave in memory. Main thread only; every change is saved through the grave service.
+ * A grave in memory; every change is saved through the grave service.
+ *
+ * <p>Threads (Folia): a grave belongs to the region that owns its tombstone's block and is only
+ * changed on that region's thread (Paper: the main thread). Other threads (lists, suggestions,
+ * health checks) may read it: every field is volatile, and the items and trusted players are
+ * immutable copies that are replaced as a whole, so a reader sees a consistent value that may be a
+ * tick old.
  *
  * <p>{@link #base()} is the tombstone's base block (wall or slab), the player head sits on
  * {@link #head()}, the block above.
@@ -21,7 +26,7 @@ public final class Grave {
 
     private final UUID id;
     private final UUID owner;
-    private String ownerName;
+    private volatile String ownerName;
     private final BlockPos base;
     private final String worldName;
     private final TombstoneStyle style;
@@ -29,20 +34,22 @@ public final class Grave {
     private final String originalBase;
     private final String originalHead;
     private final long createdAt;
-    private final List<GraveItem> items = new ArrayList<>();
+    private volatile List<GraveItem> items = List.of();
     /** The stored item data when it couldn't be read; kept unchanged so nothing is lost. */
-    private byte @Nullable [] unreadableContents;
-    private int xp;
+    private volatile byte @Nullable [] unreadableContents;
+    private volatile int xp;
     /** The items and experience when the player died; never changed afterwards. */
-    private byte[] snapshot = new byte[0];
-    private int snapshotXp;
-    private long expiresAt;
-    private GraveState state;
-    private boolean placed;
-    private boolean warned;
-    private final Map<UUID, String> trusted = new LinkedHashMap<>();
+    private volatile byte[] snapshot = new byte[0];
+    private volatile int snapshotXp;
+    private volatile long expiresAt;
+    private volatile GraveState state;
+    private volatile boolean placed;
+    private volatile boolean warned;
+    private volatile Map<UUID, String> trusted = Map.of();
+    /** Item hand-overs to a player in another region that aren't finished yet (see GraveService); the grave can't finish meanwhile. */
+    private volatile int handOvers;
     /** Changes with every change of the contents, so menus and dialogs can tell when they are stale. */
-    private int revision;
+    private volatile int revision;
 
     public Grave(final UUID id, final UUID owner, final String ownerName, final BlockPos base, final String worldName,
                  final TombstoneStyle style, final String placedBase, final String originalBase, final String originalHead,
@@ -117,14 +124,14 @@ public final class Grave {
 
     // ------------------------------------------------------------------ contents
 
-    /** The items, in their stored order. Unmodifiable; change them with {@link #items(List)}. */
+    /** The items, in their stored order. Immutable; change them with {@link #items(List)}. */
     public List<GraveItem> items() {
-        return Collections.unmodifiableList(this.items);
+        return this.items;
     }
 
+    /** Replaces the items (the grave's thread only). */
     public void items(final List<GraveItem> newItems) {
-        this.items.clear();
-        this.items.addAll(newItems);
+        this.items = List.copyOf(newItems);
         this.revision++;
     }
 
@@ -202,7 +209,7 @@ public final class Grave {
 
     /** Players allowed to loot this grave besides the owner, by UUID with their last known name. */
     public Map<UUID, String> trusted() {
-        return Collections.unmodifiableMap(this.trusted);
+        return this.trusted;
     }
 
     public boolean isTrusted(final UUID player) {
@@ -211,11 +218,20 @@ public final class Grave {
 
     /** Returns false if the player was already trusted (the name is refreshed anyway). */
     public boolean trust(final UUID player, final String name) {
-        return this.trusted.put(player, name) == null;
+        final Map<UUID, String> changed = new LinkedHashMap<>(this.trusted);
+        final boolean added = changed.put(player, name) == null;
+        this.trusted = Collections.unmodifiableMap(changed);
+        return added;
     }
 
     public boolean untrust(final UUID player) {
-        return this.trusted.remove(player) != null;
+        if (!this.trusted.containsKey(player)) {
+            return false;
+        }
+        final Map<UUID, String> changed = new LinkedHashMap<>(this.trusted);
+        changed.remove(player);
+        this.trusted = Collections.unmodifiableMap(changed);
+        return true;
     }
 
     /** Owner or trusted. Staff access is a permission, checked by the caller. */
@@ -290,8 +306,24 @@ public final class Grave {
 
     /** Loads the trusted players read from storage. */
     public void loadTrusted(final Map<UUID, String> players) {
-        this.trusted.clear();
-        this.trusted.putAll(players);
+        this.trusted = Collections.unmodifiableMap(new LinkedHashMap<>(players));
+    }
+
+    // ------------------------------------------------------------------ hand-overs
+
+    /** True while items of this grave are on their way to a player in another region. */
+    public boolean handingOver() {
+        return this.handOvers > 0;
+    }
+
+    /** A hand-over started (the grave's thread only). */
+    public void handOverStarted() {
+        this.handOvers++;
+    }
+
+    /** A hand-over ended, delivered or not (the grave's thread only). */
+    public void handOverEnded() {
+        this.handOvers = Math.max(0, this.handOvers - 1);
     }
 
     @Override

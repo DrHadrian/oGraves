@@ -524,11 +524,12 @@ public final class GraveCommand {
             Texts.send(player, Msg.of("ograves.staff.world-missing"), Sounds.ERROR);
             return 0;
         }
-        player.teleportAsync(spot).thenAccept(ok -> {
+        // The reply comes on the player's thread once they are there (Folia: maybe another region by then).
+        player.teleportAsync(spot).thenAccept(ok -> this.service.threads().onPlayer(player, () -> {
             if (ok) {
                 Texts.send(player, Msg.of("ograves.staff.teleported", Argument.string("owner", grave.ownerName())), Sounds.SUCCESS);
             }
-        });
+        }));
         return Command.SINGLE_SUCCESS;
     }
 

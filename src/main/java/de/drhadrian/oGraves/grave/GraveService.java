@@ -55,21 +55,31 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 /**
  * Everything graves do: creating them on death, placing and restoring the tombstone, looting,
- * trust, expiry, staff actions and notifications. Main thread only; storage writes are queued
- * asynchronously by the storage backend.
+ * trust, expiry, staff actions and notifications. Storage writes are queued asynchronously by the
+ * storage backend.
+ *
+ * <p>Threads (Paper and Folia): a grave belongs to the region that owns its tombstone's block, and
+ * is only changed on that region's thread ({@link #onGraveThread}); a grave in an unloaded chunk has
+ * no such thread and is changed right away, its blocks wait for the chunk. Deaths, clicks on the
+ * tombstone and chunk loads already arrive there. Commands, the per-second tick, joins, dialogs and
+ * the menu of a staff member in another region hand their work to the grave's thread. Items that
+ * go to a player in another region are taken out of the grave there, handed to the player's thread,
+ * and put back if they can't arrive ({@link HandOver}); the grave can't finish meanwhile. On Paper
+ * every thread is the main thread, so all of this runs right away, as before.
  *
  * <p>Every action that changes data checks the permission, the grave's state and whether the
  * storage is writable again at the moment it runs (commands can come from {@code /execute},
@@ -119,11 +129,21 @@ public final class GraveService {
      * When a finished grave was last given again (by id), so a confirmation that was opened before
      * that (from an older read of the history) can't give the same items a second time.
      */
-    private final Map<UUID, Long> restoredAgain = new HashMap<>();
+    private final Map<UUID, Long> restoredAgain = new ConcurrentHashMap<>();
     /** Graves whose tombstone is missing or changed (seen when their chunk loaded), for the integrity check. */
-    private final Set<UUID> broken = new HashSet<>();
-    private int skippedRows;
-    private PluginConfig config;
+    private final Set<UUID> broken = ConcurrentHashMap.newKeySet();
+    /** Items on their way from a grave to a player in another region, by hand-over id. */
+    private final Map<UUID, HandOver> handOvers = new ConcurrentHashMap<>();
+    private volatile int skippedRows;
+    private volatile PluginConfig config;
+
+    /**
+     * Items taken out of a grave (already saved without them) on their way to {@code receiver}'s
+     * thread. Exactly one side claims it by removing it from {@link #handOvers}: the delivery, or the
+     * way back into the grave (the player left, or the plugin is disabled).
+     */
+    private record HandOver(UUID id, Grave grave, List<GraveItem> items, int xp) {
+    }
 
     public GraveService(final Plugin plugin, final Threads threads, final Texts texts, final PluginConfig config, final StorageManager storage,
                         final DisplayManager displays) {
@@ -162,6 +182,58 @@ public final class GraveService {
     public Set<UUID> brokenGraves() { return Set.copyOf(this.broken); }
 
     // ================================================================== threads
+
+    /**
+     * True if this thread may change the grave: the thread of the region that owns its tombstone, or
+     * the global thread while the tombstone's chunk isn't loaded (or its world is gone), since no
+     * region owns it then. So exactly one thread changes a grave at any time.
+     */
+    public boolean onGravesThread(final Grave grave) {
+        return grave.base().isLoaded() ? grave.base().ownedHere() : Bukkit.isGlobalTickThread();
+    }
+
+    /**
+     * Runs {@code task} on the grave's thread ({@link #onGravesThread}): now if this is it, otherwise
+     * on that thread's next tick. Checked again when it gets there, since the chunk may have been
+     * loaded or unloaded in between.
+     */
+    public void onGraveThread(final Grave grave, final Runnable task) {
+        if (this.onGravesThread(grave)) {
+            task.run();
+            return;
+        }
+        final Location at = grave.base().center();
+        if (at != null && grave.base().isLoaded()) {
+            this.threads.atLocation(at, () -> this.onGraveThread(grave, task));
+        } else {
+            this.threads.global().execute(() -> this.onGraveThread(grave, task));
+        }
+    }
+
+    /** {@link #onGraveThread(Grave, Runnable)} for an action with a result: its result when run right here, true when handed over. */
+    private boolean onGraveThreadResult(final Grave grave, final BooleanSupplier action) {
+        if (this.onGravesThread(grave)) {
+            return action.getAsBoolean();
+        }
+        this.onGraveThread(grave, () -> {
+            action.getAsBoolean();
+        });
+        return true;
+    }
+
+    /**
+     * Runs {@code task} on the player's thread (now if this is it); {@code gone} runs instead, on some
+     * thread, if they left first.
+     */
+    private void toPlayer(final Player player, final Runnable task, final Runnable gone) {
+        if (!player.isOnline()) {
+            gone.run();
+        } else if (Bukkit.isOwnedByCurrentRegion(player)) {
+            task.run();
+        } else {
+            this.threads.laterOnPlayer(player, task, gone, 0);
+        }
+    }
 
     /** Runs {@code task} a tick later on the thread of the region that owns {@code pos}. */
     public void nextTickAt(final BlockPos pos, final Runnable task) {
@@ -209,9 +281,23 @@ public final class GraveService {
         this.broken.clear();
     }
 
+    /** Reads every live grave; completes on the storage thread. */
+    public CompletableFuture<List<GraveRecord>> readAll() {
+        return this.storage.graves().findLive();
+    }
+
+    /** On startup: reads and loads every grave (nothing ticks yet, so waiting for the storage is fine). */
     public void loadAll() {
+        this.apply(this.readAll().join());
+    }
+
+    /**
+     * Replaces the loaded graves with the stored ones. Global thread (or startup); call
+     * {@link #showLoaded()} afterwards.
+     */
+    public void apply(final List<GraveRecord> rows) {
+        this.clearLoaded();
         this.skippedRows = 0;
-        final List<GraveRecord> rows = this.storage.graves().findLive().join();
         for (final GraveRecord row : rows) {
             final Grave grave = this.fromRecord(row);
             if (grave != null) {
@@ -250,11 +336,12 @@ public final class GraveService {
         return grave;
     }
 
-    /** Validates and shows the graves of every currently loaded chunk. */
+    /** Validates and shows the graves of every currently loaded chunk, each on its region's thread. */
     public void showLoaded() {
         for (final Grave grave : List.copyOf(this.registry.all())) {
-            if (grave.placed() && grave.base().isLoaded()) {
-                this.onChunkReady(grave);
+            final Location at = grave.base().center();
+            if (at != null && grave.placed() && grave.base().isLoaded()) {
+                this.threads.atLocation(at, () -> this.onChunkReady(grave));
             }
         }
     }
@@ -262,10 +349,10 @@ public final class GraveService {
     /**
      * Called once the chunk of a grave's tombstone is loaded: shows the text, puts the blocks of an
      * expired grave back (if that couldn't happen while the chunk was unloaded), and repairs a
-     * tombstone that a rollback removed.
+     * tombstone that a rollback removed. On the thread of the chunk's region.
      */
     public void onChunkReady(final Grave grave) {
-        if (this.registry.byId(grave.id()) != grave || !grave.placed()) {
+        if (this.registry.byId(grave.id()) != grave || !grave.placed() || !grave.base().ownedHere()) {
             return;
         }
         if (!grave.isActive()) {
@@ -380,7 +467,9 @@ public final class GraveService {
         final UUID worldId = world.getUID();
         final PlacementFinder.Spot spot = PlacementFinder.find(at.getBlockX(), at.getBlockY(), at.getBlockZ(), world.getMinHeight(),
             world.getMaxHeight(), this.config.searchRadius(),
-            (x, y, z) -> this.registry.at(new BlockPos(worldId, x, y, z)) == null && BlockRules.replaceable(world.getBlockAt(x, y, z)));
+            // Only blocks of this region (Folia: the death's thread can't touch another region's blocks; such spots count as no room).
+            (x, y, z) -> this.registry.at(new BlockPos(worldId, x, y, z)) == null && Bukkit.isOwnedByCurrentRegion(world, x >> 4, z >> 4)
+                && BlockRules.replaceable(world.getBlockAt(x, y, z)));
         if (spot == null) {
             this.logger.warn("No room for a grave for " + player.getName() + " at " + world.getName() + " " + at.getBlockX() + ", "
                 + at.getBlockY() + ", " + at.getBlockZ() + ". Their items dropped.");
@@ -525,15 +614,15 @@ public final class GraveService {
     }
 
     /**
-     * Puts the original blocks back and removes the tombstone, if its chunk is loaded. Blocks that
-     * are no longer ours (changed by something else) are left alone. Returns true if done.
+     * Puts the original blocks back and removes the tombstone, if its chunk is loaded and this thread
+     * owns it. Blocks that are no longer ours (changed by something else) are left alone. Returns true if done.
      */
     private boolean restoreBlocks(final Grave grave, final @Nullable CommandSender who) {
         final String actor = actorName(who);
         if (!grave.placed()) {
             return true;
         }
-        if (!grave.base().isLoaded()) {
+        if (!grave.base().ownedHere()) {
             return false;
         }
         final Block base = grave.base().block();
@@ -582,14 +671,18 @@ public final class GraveService {
         if (world == null) {
             return; // the world is gone; /grave cleanup removes such graves
         }
+        final Location at = grave.base().center();
         world.getChunkAtAsync(grave.base().x() >> 4, grave.base().z() >> 4).thenAccept(chunk -> {
-            if (!this.plugin.isEnabled()) {
+            if (!this.plugin.isEnabled() || at == null) {
                 return;
             }
-            final boolean registered = this.registry.byId(grave.id()) == grave;
-            if (this.restoreBlocks(grave, who) && registered) {
-                this.save(grave);
-            }
+            // The future may complete on any thread: the blocks are changed on their region's thread.
+            this.threads.atLocation(at, () -> {
+                final boolean registered = this.registry.byId(grave.id()) == grave;
+                if (this.restoreBlocks(grave, who) && registered) {
+                    this.save(grave);
+                }
+            });
         });
     }
 
@@ -615,13 +708,20 @@ public final class GraveService {
         return this.mayLoot(player, grave) || Permissions.has(player, Permissions.OPEN);
     }
 
-    /** Right-click: tells the player whose grave it is, or gives the items back (owner and trusted players). */
+    /**
+     * Right-click: tells the player whose grave it is, or gives the items back (owner and trusted
+     * players). One step on the thread that owns both the player and the tombstone (the click's).
+     */
     public void quickLoot(final Player player, final Grave grave) {
         if (!this.mayLoot(player, grave)) {
             this.notYours(player, grave);
             return;
         }
         if (!this.checkWritable(player) || this.unreadable(player, grave)) {
+            return;
+        }
+        if (!grave.base().ownedHere() || !Bukkit.isOwnedByCurrentRegion(player)) {
+            Texts.send(player, Msg.of("ograves.grave.too-far"), Sounds.ERROR);
             return;
         }
         final boolean owner = grave.isOwner(player);
@@ -686,7 +786,8 @@ public final class GraveService {
     /**
      * A click on an item in the menu: takes that stack into the player's inventory. Everything is
      * checked again at the moment of the click; {@code shown} must still be the stack at that
-     * position (otherwise the menu was stale and is refreshed instead).
+     * position (otherwise the menu was stale and is refreshed instead). On the player's thread; a
+     * grave in another region (a staff member's menu from afar) hands the stack over in two steps.
      */
     public void takeFromMenu(final Player player, final UUID graveId, final int index, final @Nullable ItemStack shown) {
         final Grave grave = this.registry.byId(graveId);
@@ -702,6 +803,13 @@ public final class GraveService {
         }
         if (!this.checkWritable(player) || this.unreadable(player, grave)) {
             this.menus.closeFor(player);
+            return;
+        }
+        final LootKind kind = grave.isOwner(player) ? LootKind.OWNER
+            : grave.mayLoot(player.getUniqueId()) && grave.isActive() ? LootKind.TRUSTED : LootKind.STAFF;
+        if (!this.onGravesThread(grave) || !Bukkit.isOwnedByCurrentRegion(player)) {
+            final ItemStack expected = shown == null ? null : shown.clone();
+            this.onGraveThread(grave, () -> this.handOverFromMenu(player, grave, index, expected, kind));
             return;
         }
         final List<GraveItem> items = grave.items();
@@ -731,10 +839,135 @@ public final class GraveService {
             player.giveExp(xp);
             grave.xp(0);
         }
-        player.playSound(Sounds.RECEIVE);
-        final LootKind kind = grave.isOwner(player) ? LootKind.OWNER
-            : grave.mayLoot(player.getUniqueId()) && grave.isActive() ? LootKind.TRUSTED : LootKind.STAFF;
+        Threads.forPlayer(player, () -> player.playSound(Sounds.RECEIVE));
         this.afterLoot(player, grave, plan.taken(), xp, kind);
+    }
+
+    /**
+     * The grave's half of a take from a menu in another region: takes the stack out (saved), then
+     * hands it to the player's thread. What doesn't fit, or everything if they left, comes back.
+     */
+    private void handOverFromMenu(final Player player, final Grave grave, final int index, final @Nullable ItemStack shown,
+                                  final LootKind kind) {
+        if (this.registry.byId(grave.id()) != grave) {
+            this.menus.closeFor(player);
+            Texts.send(player, Msg.of("ograves.grave.gone"), Sounds.ERROR);
+            return;
+        }
+        if (!this.checkWritable(player)) {
+            this.menus.closeFor(player);
+            return;
+        }
+        final List<GraveItem> items = grave.items();
+        if (index < 0 || index >= items.size() || shown == null || !items.get(index).item().isSimilar(shown)
+            || items.get(index).item().getAmount() != shown.getAmount()) {
+            this.menus.refresh(grave);
+            return;
+        }
+        final List<GraveItem> rest = new ArrayList<>(items);
+        final GraveItem taken = rest.remove(index);
+        final int xp = grave.xp(); // the experience goes to whoever takes the first item
+        final HandOver handOver = this.startHandOver(grave, rest, List.of(taken), xp);
+        this.toPlayer(player, () -> {
+            if (this.handOvers.remove(handOver.id()) == null) {
+                return; // already put back (the plugin is being disabled)
+            }
+            final PlayerInventory inventory = player.getInventory();
+            final ItemStack[] before = new ItemStack[GraveItem.RESTORABLE_SLOTS];
+            for (int i = 0; i < before.length; i++) {
+                before[i] = inventory.getItem(i);
+            }
+            final LootPlanner.Result plan = LootPlanner.plan(before, handOver.items(), false);
+            if (!plan.tookAnything()) {
+                Texts.send(player, Msg.of("ograves.loot.inventory-full"), Sounds.ERROR);
+                this.onGraveThread(grave, () -> this.endHandOver(handOver, handOver.items(), handOver.xp(), index));
+                return;
+            }
+            this.apply(inventory, before, plan.inventory());
+            if (xp > 0) {
+                player.giveExp(xp);
+            }
+            Threads.forPlayer(player, () -> player.playSound(Sounds.RECEIVE));
+            final List<ItemStack> got = plan.taken();
+            final List<GraveItem> back = plan.remaining();
+            this.onGraveThread(grave, () -> {
+                final Grave current = this.endHandOver(handOver, back, 0, index);
+                if (current != null) {
+                    this.afterLoot(player, current, got, xp, kind);
+                }
+            });
+        }, () -> this.returnHandOver(handOver, index));
+    }
+
+    /**
+     * Takes {@code out} (and {@code xp}) out of the grave, which keeps {@code rest}, and saves it, so
+     * the items can never be in the grave and with the player at the same time. Grave's thread.
+     */
+    private HandOver startHandOver(final Grave grave, final List<GraveItem> rest, final List<GraveItem> out, final int xp) {
+        final HandOver handOver = new HandOver(UUID.randomUUID(), grave, List.copyOf(out), xp);
+        grave.items(rest);
+        grave.xp(grave.xp() - xp);
+        grave.handOverStarted();
+        this.handOvers.put(handOver.id(), handOver);
+        this.save(grave);
+        this.menus.refresh(grave);
+        return handOver;
+    }
+
+    /** The player left before the items arrived: they go back into the grave (on its thread). */
+    private void returnHandOver(final HandOver handOver, final int index) {
+        if (this.handOvers.remove(handOver.id()) != null) {
+            this.onGraveThread(handOver.grave(), () -> this.endHandOver(handOver, handOver.items(), handOver.xp(), index));
+        }
+    }
+
+    /**
+     * Ends a hand-over on the grave's thread: {@code back} and {@code xpBack} go back into the grave
+     * (at {@code index}, where they were). Returns the grave as it is loaded now (a reload may have
+     * replaced the object), or null if it is gone; then what comes back is dropped at the tombstone
+     * instead, so no item is ever deleted.
+     */
+    private @Nullable Grave endHandOver(final HandOver handOver, final List<GraveItem> back, final int xpBack, final int index) {
+        handOver.grave().handOverEnded();
+        final Grave current = this.registry.byId(handOver.grave().id());
+        if (back.isEmpty() && xpBack == 0) {
+            return current;
+        }
+        if (current == null) {
+            this.dropAtGrave(handOver.grave(), back);
+            return null;
+        }
+        final List<GraveItem> items = new ArrayList<>(current.items());
+        items.addAll(Math.max(0, Math.min(index, items.size())), back);
+        current.items(items);
+        current.xp(current.xp() + xpBack);
+        this.save(current);
+        this.menus.refresh(current);
+        return current;
+    }
+
+    /** Last resort for items that can't go back into their grave (it is gone): they drop at the tombstone. */
+    private void dropAtGrave(final Grave grave, final List<GraveItem> items) {
+        final Location at = grave.base().center();
+        final List<ItemStack> stacks = GraveItems.stacks(items);
+        this.logger.warn("Grave " + grave.id() + " of " + grave.ownerName() + " was gone when " + GraveItems.countStacks(stacks)
+            + " item(s) came back to it; they were dropped at " + grave.base() + ".");
+        if (at != null) {
+            this.threads.atLocation(at, () -> stacks.forEach(stack -> at.getWorld().dropItemNaturally(at, stack)));
+        }
+    }
+
+    /**
+     * On disable: every hand-over that hasn't arrived goes back into its grave right away (Folia:
+     * the regions have stopped then, so nothing else can touch the graves), before the storage closes.
+     */
+    public void returnHandOvers() {
+        for (final UUID id : List.copyOf(this.handOvers.keySet())) {
+            final HandOver handOver = this.handOvers.remove(id);
+            if (handOver != null) {
+                this.endHandOver(handOver, handOver.items(), handOver.xp(), Integer.MAX_VALUE);
+            }
+        }
     }
 
     /** Writes the slots that changed. */
@@ -773,7 +1006,7 @@ public final class GraveService {
                 head.getWorld().spawnParticle(Particle.SOUL, head.add(0, 0.3, 0), 8, 0.2, 0.2, 0.2, 0.02);
             }
         }
-        if (grave.isEmpty()) {
+        if (grave.isEmpty() && !grave.handingOver()) {
             this.logger.info(looter.getName() + " emptied grave " + grave.id() + " of " + grave.ownerName() + ".");
             this.finish(grave, GraveState.LOOTED, looter);
         } else {
@@ -839,6 +1072,7 @@ public final class GraveService {
      * Gives a finished grave's items again, as they were at death (its snapshot), to {@code receiver}:
      * for staff after a bug or a dispute. The command asked for confirmation first, since the items
      * were already taken once. Logged like a restore; the grave stays in the history as restored.
+     * The items are given on the receiver's thread; if they left first, nothing is given.
      */
     public boolean restoreFinished(final CommandSender actor, final GraveRecord record, final Player receiver) {
         if (!Permissions.has(actor, Permissions.RESTORE)) {
@@ -866,6 +1100,30 @@ public final class GraveService {
             Texts.send(actor, Msg.of("ograves.grave.unreadable"), Sounds.ERROR);
             return false;
         }
+        // Claimed at once, so two staff members confirming at the same moment (on different threads) can't both give it.
+        final long now = System.currentTimeMillis();
+        final boolean[] stale = new boolean[1];
+        this.restoredAgain.compute(record.id(), (id, last) -> {
+            if (last != null && record.finishedAt() < last) {
+                stale[0] = true;
+                return last;
+            }
+            return now;
+        });
+        if (stale[0]) {
+            Texts.send(actor, Msg.of("ograves.history.restore-stale", Argument.string("owner", record.ownerName())), Sounds.ERROR);
+            return false;
+        }
+        this.toPlayer(receiver, () -> this.giveFinished(actor, record, receiver, items, now), () -> {
+            this.restoredAgain.remove(record.id(), now);
+            Texts.send(actor, Msg.of("ograves.history.receiver-left", Argument.string("player", receiver.getName())), Sounds.ERROR);
+        });
+        return true;
+    }
+
+    /** The receiver's half of {@link #restoreFinished}: gives the snapshot, then records the restore. Receiver's thread. */
+    private void giveFinished(final CommandSender actor, final GraveRecord record, final Player receiver, final List<GraveItem> items,
+                              final long now) {
         final PlayerInventory inventory = receiver.getInventory();
         final ItemStack[] before = new ItemStack[GraveItem.RESTORABLE_SLOTS];
         for (int i = 0; i < before.length; i++) {
@@ -900,8 +1158,6 @@ public final class GraveService {
             }
         }
         // Stays in the history, now as restored by this staff member.
-        final long now = System.currentTimeMillis();
-        this.restoredAgain.put(record.id(), now);
         this.storage.graves().save(new GraveRecord(record.id(), record.owner(), record.ownerName(), record.world(), record.worldName(),
             record.x(), record.y(), record.z(), record.style(), record.placedBase(), record.originalBase(), record.originalHead(),
             record.contents(), record.xp(), record.createdAt(), record.expiresAt(), GraveState.RESTORED.id(), false, record.warned(),
@@ -919,7 +1175,6 @@ public final class GraveService {
         this.logger.info(actor.getName() + " restored finished grave " + record.id() + " of " + record.ownerName() + " (" + record.state()
             + ") again from its snapshot to " + receiver.getName() + " (" + GraveItems.count(items) + " item(s), " + record.snapshotXp()
             + " xp" + (dropped > 0 ? ", " + dropped + " dropped at their feet" : "") + ").");
-        return true;
     }
 
     // ================================================================== trust
@@ -934,8 +1189,16 @@ public final class GraveService {
             .max(Comparator.comparingLong(Grave::createdAt)).orElse(null);
     }
 
-    /** Lets {@code target} loot one of the owner's graves. */
+    /** Lets {@code target} loot one of the owner's graves. From the owner's thread; changed on the grave's. */
     public boolean trust(final Player owner, final Grave grave, final UUID target, final String targetName) {
+        if (!Permissions.has(owner, Permissions.TRUST)) {
+            Texts.send(owner, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
+            return false;
+        }
+        return this.onGraveThreadResult(grave, () -> this.trustNow(owner, grave, target, targetName));
+    }
+
+    private boolean trustNow(final Player owner, final Grave grave, final UUID target, final String targetName) {
         if (!this.canChangeTrust(owner, grave)) {
             return false;
         }
@@ -961,6 +1224,14 @@ public final class GraveService {
     }
 
     public boolean untrust(final Player owner, final Grave grave, final UUID target, final String targetName) {
+        if (!Permissions.has(owner, Permissions.TRUST)) {
+            Texts.send(owner, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
+            return false;
+        }
+        return this.onGraveThreadResult(grave, () -> this.untrustNow(owner, grave, target, targetName));
+    }
+
+    private boolean untrustNow(final Player owner, final Grave grave, final UUID target, final String targetName) {
         if (!this.canChangeTrust(owner, grave)) {
             return false;
         }
@@ -977,11 +1248,8 @@ public final class GraveService {
         return true;
     }
 
+    /** The grave's half of the checks (the permission was checked on the owner's thread). */
     private boolean canChangeTrust(final Player owner, final Grave grave) {
-        if (!Permissions.has(owner, Permissions.TRUST)) {
-            Texts.send(owner, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
-            return false;
-        }
         if (this.registry.byId(grave.id()) != grave) {
             Texts.send(owner, Msg.of("ograves.grave.gone"), Sounds.ERROR);
             return false;
@@ -999,17 +1267,33 @@ public final class GraveService {
 
     // ================================================================== expiry
 
-    /** Runs every second: expires graves, warns owners, updates the countdown text. */
+    /**
+     * Runs every second on the global thread: hands each grave to its own thread, where it expires,
+     * warns its owner and updates its countdown text.
+     */
     public void tick() {
+        final Set<UUID> shown = this.displays.shownIds();
+        for (final UUID id : shown) {
+            if (this.registry.byId(id) == null) {
+                this.displays.hide(id);
+            }
+        }
         if (this.registry.isEmpty()) {
             return;
         }
         final long now = System.currentTimeMillis();
-        final long warning = this.config.warningMinutes() * MINUTE;
         for (final Grave grave : List.copyOf(this.registry.all())) {
-            if (!grave.isActive()) {
-                continue;
-            }
+            this.onGraveThread(grave, () -> this.tick(grave, now, shown.contains(grave.id())));
+        }
+    }
+
+    /** One grave's second, on its thread. */
+    private void tick(final Grave grave, final long now, final boolean shown) {
+        if (this.registry.byId(grave.id()) != grave) {
+            return;
+        }
+        final long warning = this.config.warningMinutes() * MINUTE;
+        if (grave.isActive()) {
             if (now >= grave.expiresAt()) {
                 this.expire(grave);
             } else if (!grave.warned() && warning > 0 && now >= grave.expiresAt() - warning && this.storage.writable()) {
@@ -1020,29 +1304,24 @@ public final class GraveService {
                 }
             }
         }
-        for (final UUID id : this.displays.shownIds()) {
-            final Grave grave = this.registry.byId(id);
-            if (grave == null) {
-                this.displays.hide(id);
-            } else {
-                this.displays.show(grave);
-            }
+        if (shown) {
+            this.displays.show(grave);
         }
     }
 
-    /** "Your grave at ... expires in 14m 59s." to the owner, if online (a stored warning would be stale). */
+    /** "Your grave at ... expires in 14m 59s." to the owner, if online (a stored warning would be stale); in their language, on their thread. */
     private void warnOwner(final Grave grave) {
         final Player owner = Bukkit.getPlayer(grave.owner());
         if (owner != null) {
-            Texts.send(owner, Msg.of("ograves.notify.live", Argument.component("message", Msg.of("ograves.notify.expiring",
-                Argument.component("location", this.texts.location(grave)),
-                Argument.component("time", this.texts.timeLeft(grave, owner.locale()))))), Sounds.WARN);
+            this.threads.onPlayer(owner, () -> Texts.send(owner, Msg.of("ograves.notify.live", Argument.component("message",
+                Msg.of("ograves.notify.expiring", Argument.component("location", this.texts.location(grave)),
+                    Argument.component("time", this.texts.timeLeft(grave, owner.locale()))))), Sounds.WARN));
         }
     }
 
-    /** Time is up: the tombstone goes, the items stay with the staff. */
+    /** Time is up: the tombstone goes, the items stay with the staff. On the grave's thread. */
     public void expire(final Grave grave) {
-        if (!grave.isActive() || !this.storage.writable()) {
+        if (!grave.isActive() || !this.storage.writable() || grave.handingOver()) {
             return; // tried again next second
         }
         this.menus.closeAll(grave);
@@ -1060,12 +1339,27 @@ public final class GraveService {
 
     // ================================================================== staff actions
 
-    /** Gives everything in a grave to a player (the owner by default) and removes the grave. */
+    /**
+     * Gives everything in a grave to a player (the owner by default) and removes the grave. The
+     * items are taken out on the grave's thread and given on the receiver's; if the receiver is in
+     * another region and leaves before they arrive, they go back into the grave.
+     */
     public boolean restore(final CommandSender actor, final Grave grave, final Player receiver) {
         if (!Permissions.has(actor, Permissions.RESTORE)) {
             Texts.send(actor, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
             return false;
         }
+        return this.onGraveThreadResult(grave, () -> this.restoreNow(actor, grave, receiver));
+    }
+
+    /** What a restore gave: every stack, the experience, and what had to be dropped at the receiver's feet. */
+    private record Given(List<ItemStack> all, int items, int xp, List<ItemStack> dropped) {
+        int droppedCount() {
+            return this.dropped.stream().mapToInt(ItemStack::getAmount).sum();
+        }
+    }
+
+    private boolean restoreNow(final CommandSender actor, final Grave grave, final Player receiver) {
         if (this.registry.byId(grave.id()) != grave) {
             Texts.send(actor, Msg.of("ograves.grave.gone"), Sounds.ERROR);
             return false;
@@ -1077,48 +1371,82 @@ public final class GraveService {
             Texts.send(actor, Msg.of("ograves.grave.unreadable"), Sounds.ERROR);
             return false;
         }
+        if (grave.handingOver()) {
+            Texts.send(actor, Msg.of("ograves.grave.busy"), Sounds.WARN);
+            return false;
+        }
         this.menus.closeAll(grave);
+        if (receiver.isOnline() && Bukkit.isOwnedByCurrentRegion(receiver)) {
+            final Given given = this.giveRestored(grave, receiver, grave.items(), grave.xp());
+            this.restored(actor, grave, receiver, given);
+            return true;
+        }
+        final HandOver handOver = this.startHandOver(grave, List.of(), grave.items(), grave.xp());
+        this.toPlayer(receiver, () -> {
+            if (this.handOvers.remove(handOver.id()) == null) {
+                return; // already put back (the plugin is being disabled)
+            }
+            final Given given = this.giveRestored(grave, receiver, handOver.items(), handOver.xp());
+            this.onGraveThread(grave, () -> {
+                final Grave current = this.endHandOver(handOver, List.of(), 0, 0);
+                if (current != null) {
+                    this.restored(actor, current, receiver, given);
+                } else {
+                    this.logger.warn("Grave " + grave.id() + " was gone when its restore to " + receiver.getName()
+                        + " finished; the items were given.");
+                }
+            });
+        }, () -> {
+            this.returnHandOver(handOver, 0);
+            Texts.send(actor, Msg.of("ograves.staff.receiver-left", Argument.string("player", receiver.getName())), Sounds.ERROR);
+        });
+        return true;
+    }
+
+    /** The receiver's half of a restore: the items into their inventory (the rest at their feet) and the experience. Receiver's thread. */
+    private Given giveRestored(final Grave grave, final Player receiver, final List<GraveItem> items, final int xp) {
         final PlayerInventory inventory = receiver.getInventory();
         final ItemStack[] before = new ItemStack[GraveItem.RESTORABLE_SLOTS];
         for (int i = 0; i < before.length; i++) {
             before[i] = inventory.getItem(i);
         }
-        final LootPlanner.Result plan = LootPlanner.plan(before, grave.items(), grave.owner().equals(receiver.getUniqueId()));
+        final LootPlanner.Result plan = LootPlanner.plan(before, items, grave.owner().equals(receiver.getUniqueId()));
         this.apply(inventory, before, plan.inventory());
-        int dropped = 0;
         for (final GraveItem left : plan.remaining()) {
             // Never delete items: what doesn't fit lands at the receiver's feet.
             receiver.getWorld().dropItemNaturally(receiver.getLocation(), left.item());
-            dropped += left.item().getAmount();
         }
-        final List<ItemStack> all = GraveItems.stacks(grave.items());
-        final int xp = grave.xp();
         if (xp > 0) {
             receiver.giveExp(xp);
         }
-        this.log(grave, receiver.getUniqueId(), receiver.getName(), LootKind.RESTORE, all, xp);
+        final Given given = new Given(GraveItems.stacks(items), GraveItems.count(items), xp, GraveItems.stacks(plan.remaining()));
         Texts.send(receiver, Msg.of("ograves.staff.restored-to-you", Argument.string("owner", grave.ownerName())), Sounds.RECEIVE);
+        if (given.droppedCount() > 0) {
+            Texts.send(receiver, Msg.of("ograves.staff.dropped",
+                Argument.component("count", this.texts.number(given.droppedCount(), receiver.locale()))), null);
+        }
+        return given;
+    }
+
+    /** The grave's half after the items arrived: logged, reported and finished as restored. Grave's thread. */
+    private void restored(final CommandSender actor, final Grave grave, final Player receiver, final Given given) {
+        this.log(grave, receiver.getUniqueId(), receiver.getName(), LootKind.RESTORE, given.all(), given.xp());
         if (actor != receiver) {
             Texts.send(actor, Msg.of("ograves.staff.restored", Argument.string("owner", grave.ownerName()),
                 Argument.string("player", receiver.getName())), Sounds.SUCCESS);
-        }
-        if (dropped > 0) {
-            Texts.send(receiver, Msg.of("ograves.staff.dropped", Argument.component("count", this.texts.number(dropped, receiver.locale()))),
-                null);
         }
         if (this.config.notifyRestored() && !grave.owner().equals(receiver.getUniqueId())) {
             this.notifyOwner(grave, locale -> Msg.of("ograves.notify.restored",
                 Argument.component("location", this.texts.location(grave)), Argument.string("player", receiver.getName())), true, null);
         }
+        final int dropped = given.droppedCount();
         this.logger.info(actor.getName() + " restored grave " + grave.id() + " of " + grave.ownerName() + " to " + receiver.getName()
-            + " (" + GraveItems.count(grave.items()) + " item(s), " + xp + " xp" + (dropped > 0 ? ", " + dropped + " dropped at their feet" : "") + ").");
-        final List<ItemStack> droppedStacks = GraveItems.stacks(plan.remaining());
+            + " (" + given.items() + " item(s), " + given.xp() + " xp" + (dropped > 0 ? ", " + dropped + " dropped at their feet" : "") + ").");
         this.action("GRAVE_RESTORED", actor, grave, entry -> entry.player("receiver", receiver.getName(), receiver.getUniqueId())
-            .with("from", "grave").items("items", all).with("xp", xp).items("dropped", droppedStacks));
+            .with("from", "grave").items("items", given.all()).with("xp", given.xp()).items("dropped", given.dropped()));
         grave.items(List.of());
         grave.xp(0);
         this.finish(grave, GraveState.RESTORED, actor);
-        return true;
     }
 
     /** Gives an active grave more time. */
@@ -1127,6 +1455,10 @@ public final class GraveService {
             Texts.send(actor, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
             return false;
         }
+        return this.onGraveThreadResult(grave, () -> this.extendNow(actor, grave, minutes));
+    }
+
+    private boolean extendNow(final CommandSender actor, final Grave grave, final int minutes) {
         if (this.registry.byId(grave.id()) != grave) {
             Texts.send(actor, Msg.of("ograves.grave.gone"), Sounds.ERROR);
             return false;
@@ -1150,17 +1482,25 @@ public final class GraveService {
         return true;
     }
 
-    /** Deletes a grave with its items (staff, confirmed before). */
+    /** Deletes a grave with its items (staff, confirmed before). Changed on the grave's thread. */
     public boolean remove(final CommandSender actor, final Grave grave) {
         if (!Permissions.has(actor, Permissions.REMOVE)) {
             Texts.send(actor, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
             return false;
         }
+        return this.onGraveThreadResult(grave, () -> this.removeNow(actor, grave));
+    }
+
+    private boolean removeNow(final CommandSender actor, final Grave grave) {
         if (this.registry.byId(grave.id()) != grave) {
             Texts.send(actor, Msg.of("ograves.grave.gone"), Sounds.ERROR);
             return false;
         }
         if (!this.checkWritable(actor)) {
+            return false;
+        }
+        if (grave.handingOver()) {
+            Texts.send(actor, Msg.of("ograves.grave.busy"), Sounds.WARN);
             return false;
         }
         this.logger.info(actor.getName() + " removed grave " + grave.id() + " of " + grave.ownerName() + " at " + grave.worldName() + " "
@@ -1171,8 +1511,9 @@ public final class GraveService {
     }
 
     /**
-     * Deletes several graves ({@code reason} {@code purge} or {@code cleanup}). Returns how many, or -1
-     * if the storage isn't writable.
+     * Deletes several graves ({@code reason} {@code purge} or {@code cleanup}), each on its own
+     * thread. Returns how many, or -1 if the storage isn't writable. A grave whose items are just
+     * being handed to a player is skipped (logged); the command can be run again.
      */
     public int removeAll(final CommandSender actor, final Collection<Grave> graves, final String permission, final String reason) {
         if (!Permissions.has(actor, permission)) {
@@ -1185,9 +1526,19 @@ public final class GraveService {
         int removed = 0;
         for (final Grave grave : graves) {
             if (this.registry.byId(grave.id()) == grave) {
-                this.logger.info(actor.getName() + " removed grave " + grave.id() + " of " + grave.ownerName() + " with "
-                    + grave.itemCount() + " item(s): " + this.describe(grave) + ".");
-                this.removed(actor, grave, reason);
+                this.onGraveThread(grave, () -> {
+                    if (this.registry.byId(grave.id()) != grave || !this.storage.writable()) {
+                        return;
+                    }
+                    if (grave.handingOver()) {
+                        this.logger.warn("Did not remove grave " + grave.id() + " of " + grave.ownerName() + " (" + reason
+                            + "): its items were just being handed to a player. Run the command again.");
+                        return;
+                    }
+                    this.logger.info(actor.getName() + " removed grave " + grave.id() + " of " + grave.ownerName() + " with "
+                        + grave.itemCount() + " item(s): " + this.describe(grave) + ".");
+                    this.removed(actor, grave, reason);
+                });
                 removed++;
             }
         }
@@ -1240,13 +1591,20 @@ public final class GraveService {
      */
     public void notifyOwner(final Grave grave, final Function<Locale, Component> message, final boolean queueIfOffline,
                             final @Nullable Sound sound) {
+        final Runnable queue = () -> {
+            if (queueIfOffline && this.storage.writable()) {
+                final Component stored = this.texts.stored(message.apply(this.texts.defaultLocale()));
+                this.storage.notifications().add(grave.owner(), MiniMessage.miniMessage().serialize(stored));
+            }
+        };
         final Player owner = Bukkit.getPlayer(grave.owner());
-        if (owner != null) {
-            Texts.send(owner, Msg.of("ograves.notify.live", Argument.component("message", message.apply(owner.locale()))), sound);
-        } else if (queueIfOffline && this.storage.writable()) {
-            final Component stored = this.texts.stored(message.apply(this.texts.defaultLocale()));
-            this.storage.notifications().add(grave.owner(), MiniMessage.miniMessage().serialize(stored));
+        if (owner == null) {
+            queue.run();
+            return;
         }
+        // In the owner's language, read on their thread; stored for later if they leave before it arrives.
+        this.toPlayer(owner, () -> Texts.send(owner, Msg.of("ograves.notify.live",
+            Argument.component("message", message.apply(owner.locale()))), sound), queue);
     }
 
     /** On join: refreshes the owner name, delivers stored notifications, warns about graves that expire soon. */
@@ -1264,15 +1622,21 @@ public final class GraveService {
         }
     }
 
+    /** On the player's thread; each grave is renamed on its own thread. */
     private void updateOwnerName(final Player player) {
         if (!this.storage.writable()) {
             return; // updated on the next join
         }
+        final String name = player.getName();
         for (final Grave grave : this.registry.ofOwner(player.getUniqueId())) {
-            if (!grave.ownerName().equals(player.getName())) {
-                grave.ownerName(player.getName());
-                this.save(grave);
-                this.displays.show(grave);
+            if (!grave.ownerName().equals(name)) {
+                this.onGraveThread(grave, () -> {
+                    if (this.registry.byId(grave.id()) == grave && this.storage.writable() && !grave.ownerName().equals(name)) {
+                        grave.ownerName(name);
+                        this.save(grave);
+                        this.displays.show(grave);
+                    }
+                });
             }
         }
     }
@@ -1351,11 +1715,18 @@ public final class GraveService {
         return this.registry.ofOwner(owner);
     }
 
-    /** A safe spot next to the tombstone, looking at it, or null if its world isn't loaded. */
+    /**
+     * A safe spot next to the tombstone, looking at it, or null if its world isn't loaded. The blocks
+     * are only checked when this thread owns them (Folia: another region's blocks can't be read);
+     * otherwise the spot is on top of the tombstone.
+     */
     public @Nullable Location teleportSpot(final Grave grave) {
         final Location base = grave.base().center();
         if (base == null) {
             return null;
+        }
+        if (!grave.base().ownedHere()) {
+            return base.clone().add(0, 2, 0);
         }
         final World world = base.getWorld();
         for (final BlockFace face : List.of(BlockFace.SOUTH, BlockFace.NORTH, BlockFace.EAST, BlockFace.WEST)) {

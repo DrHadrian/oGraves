@@ -1,5 +1,6 @@
 package de.drhadrian.oGraves.ui;
 
+import de.drhadrian.oGraves.Threads;
 import de.drhadrian.oGraves.grave.Grave;
 import de.drhadrian.oGraves.grave.GraveItem;
 import de.drhadrian.oGraves.grave.GraveService;
@@ -18,17 +19,22 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jspecify.annotations.Nullable;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The chest menu of a grave: its items on up to five rows (paged), the shared navigation row at the
  * bottom. Clicking an item takes it (handled by the menu listener and {@link GraveService#takeFromMenu});
  * every other click is cancelled. Menus are tracked per viewer so they can be refreshed when the
  * grave changes and closed when it goes away, when the viewer dies or changes world, and on reload.
+ *
+ * <p>Threads (Folia): an open inventory is only opened, filled and closed on its viewer's thread, and
+ * a viewer's entry in the tracking map only changes there too (or when they leave), so the listener
+ * keeps cancelling every click in the menu until it is really closed. Other threads (the grave's
+ * thread after a loot, the global thread on reload) hand their work to the viewer's thread.
  */
 public final class GraveMenus {
 
@@ -44,8 +50,8 @@ public final class GraveMenus {
     public static final class Menu implements InventoryHolder {
 
         private final UUID graveId;
-        private int page;
-        private @Nullable Inventory inventory;
+        private volatile int page; // the viewer's thread only; volatile for the readers
+        private volatile @Nullable Inventory inventory;
 
         Menu(final UUID graveId, final int page) {
             this.graveId = graveId;
@@ -70,42 +76,56 @@ public final class GraveMenus {
     }
 
     private final GraveService service;
-    private final Map<UUID, Menu> open = new HashMap<>();
+    private final Threads threads;
+    /** Viewer id to the menu they have open; an entry only changes on that viewer's thread (or when they leave). */
+    private final Map<UUID, Menu> open = new ConcurrentHashMap<>();
 
     public GraveMenus(final GraveService service) {
         this.service = service;
+        this.threads = service.threads();
     }
 
+    /** Opens the grave's menu for the viewer, on the viewer's thread (from the grave's items as they are then). */
     public void open(final Player viewer, final Grave grave, final int page) {
-        final Menu menu = new Menu(grave.id(), page);
-        final Component title = GlobalTranslator.render(Msg.of("ograves.menu.title", Argument.string("owner", grave.ownerName()))
-            .color(null), viewer.locale());
-        menu.inventory = Bukkit.createInventory(menu, SIZE, title);
-        this.fill(menu, grave, viewer.locale());
-        this.open.put(viewer.getUniqueId(), menu);
-        viewer.openInventory(menu.inventory);
-        viewer.playSound(Sounds.OPEN);
+        this.threads.onPlayer(viewer, () -> {
+            final Menu menu = new Menu(grave.id(), page);
+            final Component title = GlobalTranslator.render(Msg.of("ograves.menu.title", Argument.string("owner", grave.ownerName()))
+                .color(null), viewer.locale());
+            final Inventory inventory = Bukkit.createInventory(menu, SIZE, title);
+            menu.inventory = inventory;
+            this.fill(menu, grave, viewer.locale());
+            this.open.put(viewer.getUniqueId(), menu);
+            viewer.openInventory(inventory);
+            viewer.playSound(Sounds.OPEN);
+        });
     }
 
-    /** Previous or next page of the viewer's open menu. */
+    /** Previous or next page of the viewer's open menu (from a click, so on the viewer's thread). */
     public void turn(final Player viewer, final Menu menu, final int delta) {
         final Grave grave = this.service.registry().byId(menu.graveId());
         if (grave == null) {
             this.closeFor(viewer);
             return;
         }
-        menu.page = Math.max(0, menu.page + delta);
-        this.fill(menu, grave, viewer.locale());
-        viewer.playSound(Sounds.CLICK);
+        this.threads.onPlayer(viewer, () -> {
+            menu.page = Math.max(0, menu.page + delta);
+            this.fill(menu, grave, viewer.locale());
+            viewer.playSound(Sounds.CLICK);
+        });
     }
 
-    /** Redraws every open menu of this grave (after items were taken). */
+    /** Redraws every open menu of this grave (after items were taken), each on its viewer's thread. */
     public void refresh(final Grave grave) {
         for (final Map.Entry<UUID, Menu> entry : List.copyOf(this.open.entrySet())) {
             if (entry.getValue().graveId().equals(grave.id())) {
                 final Player viewer = Bukkit.getPlayer(entry.getKey());
+                final Menu menu = entry.getValue();
                 if (viewer != null) {
-                    this.fill(entry.getValue(), grave, viewer.locale());
+                    this.threads.onPlayer(viewer, () -> {
+                        if (this.open.get(viewer.getUniqueId()) == menu) {
+                            this.fill(menu, grave, viewer.locale());
+                        }
+                    });
                 }
             }
         }
@@ -148,12 +168,17 @@ public final class GraveMenus {
         return menu != null && menu.inventory == top ? menu : null;
     }
 
-    /** Closes the viewer's menu if one of ours is open. */
+    /**
+     * Closes the viewer's menu if one of ours is open, on the viewer's thread: until then the menu
+     * stays tracked, so clicks in it keep being cancelled.
+     */
     public void closeFor(final Player viewer) {
-        final Menu menu = this.open.remove(viewer.getUniqueId());
-        if (menu != null && viewer.getOpenInventory().getTopInventory() == menu.inventory) {
-            viewer.closeInventory();
-        }
+        this.threads.onPlayer(viewer, () -> {
+            final Menu menu = this.open.remove(viewer.getUniqueId());
+            if (menu != null && viewer.getOpenInventory().getTopInventory() == menu.inventory) {
+                viewer.closeInventory();
+            }
+        });
     }
 
     /** Closes the menu of one viewer if it shows this grave (e.g. after untrusting them). */
@@ -179,12 +204,27 @@ public final class GraveMenus {
         }
     }
 
-    /** On reload, disable and storage migration. */
+    /** On reload and storage migration: every menu, each on its viewer's thread. */
     public void closeEverything() {
         for (final UUID id : List.copyOf(this.open.keySet())) {
             final Player viewer = Bukkit.getPlayer(id);
             if (viewer != null) {
                 this.closeFor(viewer);
+            } else {
+                this.open.remove(id);
+            }
+        }
+    }
+
+    /**
+     * On disable: closes what this thread may close and forgets every menu (on Folia the regions have
+     * stopped then, so nobody can click any more).
+     */
+    public void closeEverythingNow() {
+        for (final UUID id : List.copyOf(this.open.keySet())) {
+            final Player viewer = Bukkit.getPlayer(id);
+            if (viewer != null && Bukkit.isOwnedByCurrentRegion(viewer)) {
+                this.closeFor(viewer); // runs right here (always on Paper)
             }
         }
         this.open.clear();

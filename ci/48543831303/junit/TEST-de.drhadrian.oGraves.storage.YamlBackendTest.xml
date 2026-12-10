@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.storage.YamlBackendTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-10T12:18:39.896Z" hostname="runnervm5g69j" time="0.049">
+  <properties/>
+  <testcase name="unreadableEntriesAreKeptAndCounted()" classname="de.drhadrian.oGraves.storage.YamlBackendTest" time="0.01"/>
+  <testcase name="brokenFileStopsOpeningAndIsNeverOverwritten()" classname="de.drhadrian.oGraves.storage.YamlBackendTest" time="0.006"/>
+  <testcase name="newerFormatIsRefused()" classname="de.drhadrian.oGraves.storage.YamlBackendTest" time="0.005"/>
+  <testcase name="format1IsUpgradedAfterABackup()" classname="de.drhadrian.oGraves.storage.YamlBackendTest" time="0.008"/>
+  <testcase name="writesLeaveNoTempFiles()" classname="de.drhadrian.oGraves.storage.YamlBackendTest" time="0.007"/>
+  <testcase name="createsReadableFilesWithTheFormatVersion()" classname="de.drhadrian.oGraves.storage.YamlBackendTest" time="0.004"/>
+  <testcase name="lootLogIsSplitByMonth()" classname="de.drhadrian.oGraves.storage.YamlBackendTest" time="0.006"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

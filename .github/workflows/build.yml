@@ -108,8 +108,8 @@ jobs:
               mkdir -p /tmp/ci/api
               curl -sfL -o "/tmp/ci/api/paper-api-${version}-sources.jar" \
                 "https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/${version}/paper-api-${version}-sources.jar" || echo "paper-api sources not found for ${version}"
-              curl -sfL -o "/tmp/ci/api/mockbukkit-v26.3-4.118.0-sources.jar" \
-                "https://repo1.maven.org/maven2/org/mockbukkit/mockbukkit/mockbukkit-v26.3/4.118.0/mockbukkit-v26.3-4.118.0-sources.jar" || echo "MockBukkit sources not found"
+              curl -sfL -o "/tmp/ci/api/mockbukkit-v26.3-4.134.1-sources.jar" \
+                "https://repo1.maven.org/maven2/org/mockbukkit/mockbukkit/mockbukkit-v26.3/4.134.1/mockbukkit-v26.3-4.134.1-sources.jar" || echo "MockBukkit sources not found"
             fi
           fi
           cd /tmp/ci

@@ -1,6 +1,7 @@
 package de.drhadrian.oGraves.grave;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
+import de.drhadrian.oGraves.Threads;
 import de.drhadrian.oGraves.command.Permissions;
 import de.drhadrian.oGraves.config.PluginConfig;
 import de.drhadrian.oGraves.display.DisplayManager;
@@ -101,6 +102,7 @@ public final class GraveService {
     }
 
     private final Plugin plugin;
+    private final Threads threads;
     private final Logger logger;
     private final Texts texts;
     private final StorageManager storage;
@@ -123,9 +125,10 @@ public final class GraveService {
     private int skippedRows;
     private PluginConfig config;
 
-    public GraveService(final Plugin plugin, final Texts texts, final PluginConfig config, final StorageManager storage,
+    public GraveService(final Plugin plugin, final Threads threads, final Texts texts, final PluginConfig config, final StorageManager storage,
                         final DisplayManager displays) {
         this.plugin = plugin;
+        this.threads = threads;
         this.logger = plugin.getSLF4JLogger();
         this.texts = texts;
         this.config = config;
@@ -142,6 +145,7 @@ public final class GraveService {
 
     public PluginConfig config() { return this.config; }
     public GraveRegistry registry() { return this.registry; }
+    public Threads threads() { return this.threads; }
     public Texts texts() { return this.texts; }
     public Logger logger() { return this.logger; }
     public StorageManager storage() { return this.storage; }
@@ -156,6 +160,16 @@ public final class GraveService {
 
     /** Graves whose tombstone is missing or changed. */
     public Set<UUID> brokenGraves() { return Set.copyOf(this.broken); }
+
+    // ================================================================== threads
+
+    /** Runs {@code task} a tick later on the thread of the region that owns {@code pos}. */
+    public void nextTickAt(final BlockPos pos, final Runnable task) {
+        final Location at = pos.center();
+        if (at != null) {
+            this.threads.global().execute(() -> this.threads.atLocation(at, task));
+        }
+    }
 
     // ================================================================== storage state
 
@@ -433,15 +447,9 @@ public final class GraveService {
         return grave;
     }
 
-    /** Sends a message one tick later, so it appears after the death message. */
+    /** Sends a message one tick later on the player's thread, so it appears after the death message; dropped if they left. */
     private void later(final Player player, final Component message) {
-        final UUID id = player.getUniqueId();
-        Bukkit.getScheduler().runTask(this.plugin, () -> {
-            final Player online = Bukkit.getPlayer(id);
-            if (online != null) {
-                online.sendMessage(message);
-            }
-        });
+        this.threads.laterOnPlayer(player, () -> player.sendMessage(message), null, 1);
     }
 
     /** The grave's location; clickable (teleport) for staff who may teleport. */
@@ -1274,26 +1282,29 @@ public final class GraveService {
             return; // delivered on the next join
         }
         final UUID id = player.getUniqueId();
+        // Completes on the storage thread; delivered on the player's thread, or put back if they left meanwhile.
         this.storage.notifications().take(id).thenAccept(messages -> {
             if (messages.isEmpty() || !this.plugin.isEnabled()) {
                 return;
             }
-            Bukkit.getScheduler().runTask(this.plugin, () -> {
-                final Player online = Bukkit.getPlayer(id);
-                if (online == null) {
-                    // Logged out again before delivery: put them back.
-                    if (this.storage.writable()) {
-                        messages.forEach(m -> this.storage.notifications().add(id, m));
-                    }
-                    return;
+            final Runnable putBack = () -> {
+                if (this.storage.writable()) {
+                    messages.forEach(m -> this.storage.notifications().add(id, m));
                 }
+            };
+            final Player online = Bukkit.getPlayer(id);
+            if (online == null) {
+                putBack.run(); // logged out again before delivery
+                return;
+            }
+            this.threads.laterOnPlayer(online, () -> {
                 online.sendMessage(Msg.of("ograves.notify.offline-header"));
                 for (final String raw : messages) {
                     // Stored as already rendered MiniMessage (server language), never player input.
                     online.sendMessage(Msg.of("ograves.notify.offline-line",
                         Argument.component("message", MiniMessage.miniMessage().deserialize(raw))));
                 }
-            });
+            }, putBack, 0);
         });
     }
 

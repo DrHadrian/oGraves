@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.config.PluginConfigTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-12T13:26:56.616Z" hostname="runnervm5g69j" time="0.242">
+  <properties/>
+  <testcase name="invalidValuesFallBackToTheirDefaults()" classname="de.drhadrian.oGraves.config.PluginConfigTest" time="0.052"/>
+  <testcase name="anInvalidConfigShowsUpInTheStatusChecksAfterAReload()" classname="de.drhadrian.oGraves.config.PluginConfigTest" time="0.08"/>
+  <testcase name="otherWallsAndSlabsAreAccepted()" classname="de.drhadrian.oGraves.config.PluginConfigTest" time="0.058"/>
+  <testcase name="theWarningMustComeBeforeExpiry()" classname="de.drhadrian.oGraves.config.PluginConfigTest" time="0.051"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

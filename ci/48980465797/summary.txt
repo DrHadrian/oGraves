@@ -1,0 +1,7 @@
+run=48980465797
+sha=eb0a732787177ff0e91ec6f3b7be489ea8173f67
+ref=folia-smoke
+status=success
+build=success
+paper-smoke=success
+folia-smoke=success

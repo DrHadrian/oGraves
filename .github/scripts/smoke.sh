@@ -49,12 +49,15 @@ check "help lists commands" 'Graves » Commands'
 check "version output" 'Graves » oGraves [^ ]*[0-9][^ ]* on .* by '
 check "status header" 'Graves » Status'
 check "status summary" 'OK: [0-9]+ · Warnings: [0-9]+ · Failed: 0'
-check "reload ok" 'Configuration and language files reloaded'
+# A warning (e.g. a default setting the plugin points out) makes reload answer "Reloaded with N problems": fine here,
+# failed checks are caught below.
+check "reload answered" 'Configuration and language files reloaded|Reloaded with [0-9]+ problems'
+check "reload checks ran" 'Reload checks: [0-9]+ OK'
 check "migration verified" 'Copied and verified [0-9]+ records'
 check "same-type refused" 'Source and target storage are the same'
 check "player-only message" 'Only players can use this command'
-if grep -Eq 'Failed: [1-9]' "$LOG"; then
-  echo "::error title=smoke FAILED::a status check failed"; fail=1
+if grep -Eq 'Failed: [1-9]|(Startup|Reload) checks: .* [1-9][0-9]* failed' "$LOG"; then
+  echo "::error title=smoke FAILED::a startup, reload or status check failed"; fail=1
 fi
 if grep -q 'Error occurred while enabling oGraves' "$LOG"; then
   echo "::error title=smoke FAILED::oGraves failed to enable"; fail=1

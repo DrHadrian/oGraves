@@ -18,6 +18,7 @@ Supported: Paper 26.3 and Folia 26.3 (the same jar; not yet tested on a real Fol
 - `/grave reload` and storage switches read the graves in the background and swap them in on the global thread.
 - `OpenDialogs` and `Diagnostics` updated to the shared Folia versions from oStats.
 - Tests: MockBukkit 4.134.1 (4.118.0 can't load paper-api 26.3 build 273).
+- CI boots a real Paper and a real Folia server with the plugin and runs `/grave` commands from the console; `./gradlew runFolia` starts a local Folia test server.
 
 ## [1.2.0] - 2026-11-01
 

@@ -39,6 +39,13 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
 }
 
+// Run with: ./gradlew runFolia (a real Folia server, same Minecraft version as runServer; CI boots it in the
+// folia-smoke job).
+runPaper.folia.registerTask {
+    jvmArgs("-Xms2G", "-Xmx2G")
+    runDirectory.set(layout.projectDirectory.dir("run-folia"))
+}
+
 tasks {
     compileJava {
         options.encoding = "UTF-8"

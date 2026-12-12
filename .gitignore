@@ -7,6 +7,7 @@ out/
 
 # Local test server and local-only folders
 run/
+run-folia/
 backups/
 _to_delete/
 

@@ -669,10 +669,10 @@ Nothing to do; just replace the jar. What happens on the first start:
 ### Building and testing
 
 - Java 25, Gradle 9.8 (wrapper included), Paper API 26.3. Classic `plugin.yml`; commands are registered through Paper's Brigadier lifecycle API, so they are not in `plugin.yml`.
-- `./gradlew build` builds `build/libs/oGraves-<version>.jar` and runs the tests. `./gradlew runServer` starts a local Paper 26.3 test server with the plugin.
+- `./gradlew build` builds `build/libs/oGraves-<version>.jar` and runs the tests. `./gradlew runServer` starts a local Paper 26.3 test server with the plugin. `./gradlew runFolia` starts the same on Folia 26.3.
 - Nothing is shaded. SQLite and MySQL drivers come with Paper; HikariCP is loaded through `plugin.yml` `libraries`. CoreProtect is a `compileOnly` dependency from `maven.playpro.com` (never shaded); only `log.CoreProtectLog` uses its classes, and it is only loaded when CoreProtect is there.
 - Tests: JUnit 5 + MockBukkit (a simulated Paper 26.3 server). The MySQL/MariaDB variants of the storage tests run against real databases when `OGRAVES_TEST_MARIADB` and `OGRAVES_TEST_MYSQL` are set to `host:port` (user `root`, password `test`, database `ograves_test`); otherwise they are skipped with a message.
-- GitHub Actions (`.github/workflows/build.yml`) builds and tests every push with MariaDB 11 and MySQL 8.4 service containers, uploads the jar and the test reports, and writes the build log and JUnit results to the `ci-results` branch.
+- GitHub Actions (`.github/workflows/build.yml`) builds and tests every push with MariaDB 11 and MySQL 8.4 service containers, uploads the jar and the test reports, and writes the build log and JUnit results to the `ci-results` branch. CI also boots a **real Paper server** and a **real Folia server** with the plugin and runs `/grave` commands from the console (help, version, status (no failed check), reload, a storage migration; `.github/scripts/smoke.sh`). A failed check or a stack trace through the plugin fails the run; the Folia run is skipped with a warning while no Folia build for 26.3 is published. Both server logs go to the `ci-results` branch too.
 
 ### Package layout
 

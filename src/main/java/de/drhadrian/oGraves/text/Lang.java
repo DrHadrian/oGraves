@@ -76,9 +76,10 @@ public final class Lang {
     private @Nullable MiniMessageTranslationStore store;
     private Map<String, Map<Kind, Integer>> pending = new LinkedHashMap<>();
     private MiniMessage miniMessage = MiniMessage.miniMessage();
-    private List<String> problems = List.of();
-    private List<FileProblem> fileProblems = List.of();
-    private List<Locale> locales = List.of();
+    // Replaced as a whole on load (global thread) and read by the status checks, which may run on any thread.
+    private volatile List<String> problems = List.of();
+    private volatile List<FileProblem> fileProblems = List.of();
+    private volatile List<Locale> locales = List.of();
 
     /** @param namespace the plugin's namespace; only keys below {@code <namespace>.} are registered */
     public Lang(final Plugin plugin, final String namespace) {

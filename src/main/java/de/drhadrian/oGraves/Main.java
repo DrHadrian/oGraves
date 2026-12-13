@@ -74,7 +74,7 @@ public class Main extends JavaPlugin {
     private GraveService service;
     private GraveDialogs dialogs;
     private ConfigFile configFile;
-    private List<ConfigProblem> configProblems = List.of();
+    private volatile List<ConfigProblem> configProblems = List.of(); // read by the status checks on any thread
     private boolean configReadable = true;
     private Diagnostics diagnostics;
     private Threads.@Nullable Repeating ticker;

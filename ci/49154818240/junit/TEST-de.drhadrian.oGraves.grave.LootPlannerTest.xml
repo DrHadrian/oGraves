@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.LootPlannerTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-13T19:44:09.501Z" hostname="runnervm5g69j" time="0.724">
+  <properties/>
+  <testcase name="fullInventoryTakesNothing()" classname="de.drhadrian.oGraves.grave.LootPlannerTest" time="0.27"/>
+  <testcase name="occupiedSlotsAreNeverOverwritten()" classname="de.drhadrian.oGraves.grave.LootPlannerTest" time="0.055"/>
+  <testcase name="ownerGetsEverythingBackIntoTheOriginalSlotsIncludingArmorAndOffhand()" classname="de.drhadrian.oGraves.grave.LootPlannerTest" time="0.038"/>
+  <testcase name="whatDoesNotFitStaysInTheGraveWithItsSlot()" classname="de.drhadrian.oGraves.grave.LootPlannerTest" time="0.086"/>
+  <testcase name="theInputIsNotChanged()" classname="de.drhadrian.oGraves.grave.LootPlannerTest" time="0.083"/>
+  <testcase name="trustedPlayersNeverGetArmorEquippedOrSlotsRestored()" classname="de.drhadrian.oGraves.grave.LootPlannerTest" time="0.089"/>
+  <testcase name="mergesOntoMatchingStacksBeforeUsingEmptySlots()" classname="de.drhadrian.oGraves.grave.LootPlannerTest" time="0.098"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

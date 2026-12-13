@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.GraveThreadsTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-13T19:44:08.956Z" hostname="runnervm5g69j" time="0.544">
+  <properties/>
+  <testcase name="whileItemsAreOnTheirWayTheGraveCantExpireOrBeRemoved()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.043"/>
+  <testcase name="theTickHandsEveryGraveToItsThread()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.056"/>
+  <testcase name="aLootOnAThreadThatDoesntOwnTheGraveIsRefused()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.09"/>
+  <testcase name="aRestoreToAPlayerWhoLeftKeepsTheItemsInTheGrave()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.056"/>
+  <testcase name="trustFromAnotherThreadIsAppliedOnTheGravesNextTick()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.029"/>
+  <testcase name="aTakeFromAMenuInAnotherRegionArrivesInTwoSteps()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.03"/>
+  <testcase name="aGraveInAnUnloadedChunkBelongsToTheGlobalThread()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.056"/>
+  <testcase name="aRestoreFromAnotherThreadIsDoneOnTheGravesThread()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.027"/>
+  <testcase name="onDisableItemsOnTheirWayGoBackIntoTheirGraveAndAreSaved()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.08"/>
+  <testcase name="aTakeForAViewerWhoLeftPutsTheStackBack()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.028"/>
+  <testcase name="aDeathWhereThisThreadOwnsNoBlockGetsNoGraveAndKeepsItsDrops()" classname="de.drhadrian.oGraves.grave.GraveThreadsTest" time="0.043"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

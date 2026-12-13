@@ -216,6 +216,7 @@ ograves:
     not-configured: "<prefix><error><hl><type></hl> ist nicht eingerichtet. Trage zuerst die Einstellungen in der config.yml ein."
     already-running: "<prefix><error>Es läuft bereits eine Speichermigration."
     busy: "<prefix><warn>Die Daten werden gerade migriert. Bitte versuche es gleich noch einmal."
+    reconnecting: "<prefix><warn>Der Speicher verbindet sich gerade neu. Bitte versuche es gleich noch einmal."
     confirm-title: "Daten überschreiben?"
     confirm-body: "<warn><hl><to></hl> enthält bereits <hl><count></hl> Einträge. Sie werden durch die Daten aus <hl><from></hl> ersetzt."
     started: "<prefix>Kopiere Daten von <hl><from></hl> nach <hl><to></hl>…"

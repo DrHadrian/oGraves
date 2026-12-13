@@ -13,6 +13,7 @@ Supported: Paper 26.3 and Folia 26.3 (the same jar; not yet tested on a real Fol
 - Shared `Threads` class, and `Sounds.MILESTONE`, `COMMUNITY_GOAL` and `HOVER` (shared with the other plugins).
 
 ### Changed
+- `/grave reload` and storage switches no longer pause the server while a database connects: the new storage is opened in the background while the old one keeps working (the same storage type, e.g. other MySQL settings, is closed first and locked until then), then takes over on the global thread, and the old one finishes its queued writes and closes in the background. The answer comes once the new storage is connected. A migration can't start while a reload reconnects (new message `storage.reconnecting`).
 - A death only uses blocks of its own region for the grave (always the case on Paper).
 - `/grave tp` to a grave in another region lands on top of the tombstone.
 - `/grave reload` and storage switches read the graves in the background and swap them in on the global thread.

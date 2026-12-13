@@ -43,7 +43,7 @@ public abstract class PluginTestBase {
 
     public static void awaitGravesLoaded(final ServerMock server, final StorageManager storage) {
         final long deadline = System.currentTimeMillis() + 30_000;
-        while (storage.state() == StorageManager.State.MIGRATING) {
+        while (storage.reopening() || storage.state() == StorageManager.State.MIGRATING) {
             if (System.currentTimeMillis() > deadline) {
                 throw new AssertionError("the graves were not loaded within 30 s");
             }

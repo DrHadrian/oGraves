@@ -216,6 +216,7 @@ ograves:
     not-configured: "<prefix><error><hl><type></hl> is not configured. Fill in its settings in config.yml first."
     already-running: "<prefix><error>A storage migration is already running."
     busy: "<prefix><warn>Data is being migrated right now. Please try again in a moment."
+    reconnecting: "<prefix><warn>The storage is reconnecting right now. Please try again in a moment."
     confirm-title: "Overwrite data?"
     confirm-body: "<warn><hl><to></hl> already contains <hl><count></hl> records. They will be replaced with the data from <hl><from></hl>."
     started: "<prefix>Copying data from <hl><from></hl> to <hl><to></hl>…"

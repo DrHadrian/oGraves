@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.ThreadsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-13T21:16:48.381Z" hostname="runnervm5g69j" time="1.921">
+  <properties/>
+  <testcase name="anEntityTaskRunsAtOnceOnTheThreadThatOwnsTheEntity()" classname="de.drhadrian.oGraves.ThreadsTest" time="1.879"/>
+  <testcase name="aBlockTaskRunsAtOnceOnTheThreadThatOwnsTheBlock()" classname="de.drhadrian.oGraves.ThreadsTest" time="0.016"/>
+  <testcase name="aBlockTaskFromAnotherThreadWaitsForThatRegionsTick()" classname="de.drhadrian.oGraves.ThreadsTest" time="0.021"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+]]></system-err>
+</testsuite>

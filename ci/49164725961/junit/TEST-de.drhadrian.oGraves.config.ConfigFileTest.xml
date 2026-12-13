@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.config.ConfigFileTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-13T21:16:54.763Z" hostname="runnervm5g69j" time="0.085">
+  <properties/>
+  <testcase name="version1MovesTheCoreProtectSwitchIntoLogging()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.015"/>
+  <testcase name="newerFileIsReadButReported()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.005"/>
+  <testcase name="missingFileIsCreatedFromTheBundledOne()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.004"/>
+  <testcase name="unreadableFileIsNeverOverwritten()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.006"/>
+  <testcase name="version1WithoutTheCoreProtectSwitchGetsTheDefaults()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.009"/>
+  <testcase name="setKeepsComments()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.01"/>
+  <testcase name="missingSettingsAreAddedWithTheirCommentAndValuesStay()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.007"/>
+  <testcase name="unknownSettingsAreReportedButKept()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.004"/>
+  <testcase name="fileWithoutVersionIsBackedUpAndStamped()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.006"/>
+  <testcase name="invalidVersionIsReportedAndNotMigrated()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.004"/>
+  <testcase name="driverOptionsAreNotSettings()" classname="de.drhadrian.oGraves.config.ConfigFileTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,221 @@
+Fetching distribution.
+Downloading https://services.gradle.org/distributions/gradle-9.8.0-bin.zip
+..............10%..............20%...............30%..............40%...............50%..............60%...............70%..............80%...............90%..............100%
+
+Welcome to Gradle 9.8.0!
+
+Here are the highlights of this release:
+ - Java 27 support
+ - Maven mirror settings reuse
+ - Linked problem locations in build output
+
+For more details see https://docs.gradle.org/9.8.0/release-notes.html
+
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.8.0/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+Calculating task graph as no cached configuration is available for tasks: runServer
+> Task :processResources
+> Task :compileJava
+> Task :classes
+> Task :jar
+
+> Task :runServer
+Fetching latest Paper build for version 26.3...
+Latest build for 26.3 is 277.
+Downloading Paper 26.3 build 277...
+Done downloading Paper, took 0.199s.
+Verified SHA256 hash of downloaded jar.
+Starting Paper...
+
+Downloading mojang_26.3.jar
+Applying patches
+Starting org.bukkit.craftbukkit.Main
+2026-12-13T21:18:33.052292891Z ServerMain WARN Advanced terminal features are not available in this environment
+[21:18:33 INFO]: [bootstrap] Running Java 25 (OpenJDK 64-Bit Server VM 25.0.5.1+2-LTS; Eclipse Adoptium Temurin-25.0.5.1+2) on Linux 7.0.0-1020-azure (amd64)
+[21:18:33 INFO]: [bootstrap] Loading Paper 26.3-277-ver/26.3@1f0289c (2026-12-12T21:58:22Z) for Minecraft 26.3
+[21:18:33 INFO]: [PluginInitializerManager] Initializing plugins...
+[21:18:33 INFO]: [PluginInitializerManager] Initialized 1 plugin
+[21:18:33 INFO]: [PluginInitializerManager] Bukkit plugins (1):
+ - oGraves (1.3.0+670e613)
+[21:18:39 INFO]: [ca.spottedleaf.dataconverter.minecraft.datatypes.MCTypeRegistry] Initialising converters for DataConverter...
+[21:18:39 INFO]: [com.destroystokyo.paper.profile.PaperServicesDiscoveryService] Environment: Environment[discoveryUrl=https://discovery.minecraftservices.com/minecraft/client, name=PROD]
+[21:18:40 INFO]: [ca.spottedleaf.dataconverter.minecraft.datatypes.MCTypeRegistry] Finished initialising converters for DataConverter in 1,021.3ms
+[21:18:40 INFO]: Found new data pack paper, loading it automatically
+[21:18:42 INFO]: No existing world data, creating new world
+[21:18:43 INFO]: Loaded 1866 advancements
+[21:18:43 INFO]: Starting minecraft server version 26.3
+[21:18:43 INFO]: Loading properties
+[21:18:43 INFO]: This server is running Paper version 26.3-277-ver/26.3@1f0289c (2026-12-12T21:58:22Z) (Implementing API version 26.3.build.277-stable)
+[21:18:43 INFO]: [spark] This server bundles the spark profiler. For more information please visit https://docs.papermc.io/paper/profiling
+[21:18:44 INFO]: Server Ping Player Sample Count: 12
+[21:18:44 INFO]: Using 4 threads for Netty based IO
+[21:18:44 INFO]: [ca.spottedleaf.moonrise.common.util.FMA] FMA supported: true (CPU feature flag)
+[21:18:44 INFO]: [MoonriseCommon] Paper is using 1 worker threads, 1 I/O threads
+[21:18:44 INFO]: Default game type: SURVIVAL
+[21:18:44 INFO]: Generating keypair
+[21:18:44 INFO]: Starting Minecraft server on *:25565
+[21:18:44 INFO]: Paper: Using libdeflate (Linux x86_64) compression from Velocity.
+[21:18:44 INFO]: Paper: Using OpenSSL 3.x.x (Linux x86_64) cipher from Velocity.
+[21:18:44 INFO]: [SpigotLibraryLoader] [oGraves] Loading 1 libraries... please wait
+[21:18:45 INFO]: [SpigotLibraryLoader] Downloading https://maven-central.storage-download.googleapis.com/maven2/com/zaxxer/HikariCP/7.0.2/HikariCP-7.0.2.pom
+[21:18:45 INFO]: [SpigotLibraryLoader] Downloading https://maven-central.storage-download.googleapis.com/maven2/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.pom
+[21:18:45 INFO]: [SpigotLibraryLoader] Downloading https://maven-central.storage-download.googleapis.com/maven2/org/slf4j/slf4j-parent/2.0.17/slf4j-parent-2.0.17.pom
+[21:18:45 INFO]: [SpigotLibraryLoader] Downloading https://maven-central.storage-download.googleapis.com/maven2/org/slf4j/slf4j-bom/2.0.17/slf4j-bom-2.0.17.pom
+[21:18:45 INFO]: [SpigotLibraryLoader] Downloading https://maven-central.storage-download.googleapis.com/maven2/com/zaxxer/HikariCP/7.0.2/HikariCP-7.0.2.jar
+[21:18:45 INFO]: [SpigotLibraryLoader] [oGraves] Loaded library /home/runner/work/ograves/ograves/run/libraries/com/zaxxer/HikariCP/7.0.2/HikariCP-7.0.2.jar
+[21:18:45 INFO]: [SpigotLibraryLoader] [oGraves] Loaded library /home/runner/work/ograves/ograves/run/libraries/org/slf4j/slf4j-api/2.0.17/slf4j-api-2.0.17.jar
+[21:18:45 INFO]: [oGraves] Loading server plugin oGraves v1.3.0+670e613
+[21:18:45 INFO]: Preparing level "world"
+[21:18:46 INFO]: Selecting spawn point for level 'minecraft:overworld'...
+[21:18:50 INFO]: Selecting spawn point for level 'minecraft:the_nether'...
+[21:18:51 INFO]: Selecting spawn point for level 'minecraft:the_end'...
+[21:18:51 INFO]: Loading 0 persistent chunks for level 'minecraft:overworld'...
+[21:18:51 INFO]: Preparing spawn area: 100%
+[21:18:51 INFO]: Prepared spawn area in 5275 ms
+[21:18:51 INFO]: Loading 0 persistent chunks for level 'minecraft:the_nether'...
+[21:18:51 INFO]: Preparing spawn area: 100%
+[21:18:51 INFO]: Prepared spawn area in 1218 ms
+[21:18:51 INFO]: Loading 0 persistent chunks for level 'minecraft:the_end'...
+[21:18:51 INFO]: Preparing spawn area: 100%
+[21:18:51 INFO]: Prepared spawn area in 275 ms
+[21:18:51 INFO]: Done preparing level "world" (5.691s)
+[21:18:51 INFO]: [oGraves] Enabling oGraves v1.3.0+670e613
+[21:18:52 INFO]: [oGraves] Created new SQLite storage (schema version 2).
+[21:18:52 INFO]: [oGraves] Using SQLite storage.
+[21:18:52 INFO]: [oGraves] Loaded 0 grave(s).
+[21:18:52 INFO]: [oGraves] oGraves 1.3.0+670e613 enabled.
+[21:18:52 INFO]: [oGraves] Startup checks: 8 OK, 0 warnings, 0 failed (16 ms)
+[21:18:52 INFO]: [spark] Starting background profiler...
+[21:18:53 INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[21:18:53 INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[21:18:53 INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[21:18:53 INFO]: Running delayed init tasks
+[21:18:53 INFO]: Done (20.954s)! For help, type "help"
+[21:18:53 INFO]: *************************************************************************************
+[21:18:53 INFO]: This is the first time you're starting this server.
+[21:18:53 INFO]: It's recommended you read our 'Getting Started' documentation for guidance.
+[21:18:53 INFO]: View this and more helpful information here: https://docs.papermc.io/paper/next-steps
+[21:18:53 INFO]: *************************************************************************************
+[21:18:55 INFO]: Graves » Commands
+[21:18:55 INFO]:   • /grave help – Shows all commands you can use.
+[21:18:55 INFO]:   • /grave info – Shows what this plugin does.
+[21:18:55 INFO]:   • /grave list [page] – Shows your graves.
+[21:18:55 INFO]:   • /grave trust [player] [grave] – Lets a player loot your grave.
+[21:18:55 INFO]:   • /grave untrust <player> [grave] – Stops a player from looting your grave.
+[21:18:55 INFO]:   • /grave list player <player> [page] – Shows the graves of a player.
+[21:18:55 INFO]:   • /grave list near [radius] – Shows the graves around you.
+[21:18:55 INFO]:   • /grave list expired [page] – Shows expired graves kept for the staff.
+[21:18:55 INFO]:   • /grave inspect [grave] – Shows the details of a grave.
+[21:18:55 INFO]:   • /grave tp <grave> – Teleports you to a grave.
+[21:18:55 INFO]:   • /grave open [grave] – Opens the items of a grave.
+[21:18:55 INFO]:   • /grave restore <grave> [player] – Gives the items of a grave back.
+[21:18:55 INFO]:   • /grave extend <grave> <minutes> – Gives a grave more time.
+[21:18:55 INFO]:   • /grave remove [grave] – Deletes a grave and its items.
+[21:18:55 INFO]:   • /grave purge <player> – Deletes all graves of a player.
+[21:18:55 INFO]:   • /grave cleanup – Deletes graves in worlds that no longer exist.
+[21:18:55 INFO]:   • /grave log <player> [page] – Shows who took what from whose grave.
+[21:18:55 INFO]:   • /grave history <player> [page] – Shows all graves of a player, also emptied, restored and removed ones.
+[21:18:55 INFO]:   • /grave version – Shows the plugin and server version.
+[21:18:55 INFO]:   • /grave reload – Reloads the configuration and language files.
+[21:18:55 INFO]:   • /grave status – Shows the plugin's status and diagnostics.
+[21:18:55 INFO]:   • /grave storage migrate <from> <to> – Copies all data to another storage type.
+[21:18:59 INFO]: Graves » Commands
+[21:18:59 INFO]:   • /grave help – Shows all commands you can use.
+[21:18:59 INFO]:   • /grave info – Shows what this plugin does.
+[21:18:59 INFO]:   • /grave list [page] – Shows your graves.
+[21:18:59 INFO]:   • /grave trust [player] [grave] – Lets a player loot your grave.
+[21:18:59 INFO]:   • /grave untrust <player> [grave] – Stops a player from looting your grave.
+[21:18:59 INFO]:   • /grave list player <player> [page] – Shows the graves of a player.
+[21:18:59 INFO]:   • /grave list near [radius] – Shows the graves around you.
+[21:18:59 INFO]:   • /grave list expired [page] – Shows expired graves kept for the staff.
+[21:18:59 INFO]:   • /grave inspect [grave] – Shows the details of a grave.
+[21:18:59 INFO]:   • /grave tp <grave> – Teleports you to a grave.
+[21:18:59 INFO]:   • /grave open [grave] – Opens the items of a grave.
+[21:18:59 INFO]:   • /grave restore <grave> [player] – Gives the items of a grave back.
+[21:18:59 INFO]:   • /grave extend <grave> <minutes> – Gives a grave more time.
+[21:18:59 INFO]:   • /grave remove [grave] – Deletes a grave and its items.
+[21:18:59 INFO]:   • /grave purge <player> – Deletes all graves of a player.
+[21:18:59 INFO]:   • /grave cleanup – Deletes graves in worlds that no longer exist.
+[21:18:59 INFO]:   • /grave log <player> [page] – Shows who took what from whose grave.
+[21:18:59 INFO]:   • /grave history <player> [page] – Shows all graves of a player, also emptied, restored and removed ones.
+[21:18:59 INFO]:   • /grave version – Shows the plugin and server version.
+[21:18:59 INFO]:   • /grave reload – Reloads the configuration and language files.
+[21:18:59 INFO]:   • /grave status – Shows the plugin's status and diagnostics.
+[21:18:59 INFO]:   • /grave storage migrate <from> <to> – Copies all data to another storage type.
+[21:19:03 INFO]: Graves » Graves: when you die, your items and experience go into a tombstone where you fell.
+[21:19:03 INFO]:   • Right-click it to get everything back, sneak + right-click to pick single items. Share it with /grave trust.
+[21:19:03 INFO]: Version 1.3.0+670e613 · by DrHadrian
+[21:19:07 INFO]: Graves » oGraves 1.3.0+670e613 on Paper 26.3 · by DrHadrian
+[21:19:11 INFO]: Graves » Status
+[21:19:11 INFO]:   • Version: 1.3.0+670e613 on Paper 26.3 ✔
+[21:19:11 INFO]:   • Storage: SQLite · schema 2 · 0 ms ✔
+[21:19:11 INFO]:   • Language files: de, en ✔
+[21:19:11 INFO]:   • Config: No problems ✔
+[21:19:11 INFO]:   • Dependencies: SQLite, MySQL 9.2.0, HikariCP ✔
+[21:19:11 INFO]:   • Logging: CoreProtect not installed · log files · grave history · kept forever ✔
+[21:19:11 INFO]:   • Graves loaded: 0 active · 0 expired ✔
+[21:19:11 INFO]:   • Grave integrity: No problems ✔
+[21:19:11 INFO]: OK: 8 · Warnings: 0 · Failed: 0 · 0 ms
+[21:19:19 INFO]: [oGraves] CONSOLE reloaded the configuration.
+[21:19:19 INFO]: [oGraves] Reload checks: 8 OK, 0 warnings, 0 failed (1 ms)
+[21:19:19 INFO]: Graves » Configuration and language files reloaded.
+[21:19:25 INFO]: [oGraves] Created new YAML storage in plugins/oGraves/data (format version 2).
+[21:19:25 INFO]: Graves » Copying data from SQLite to YAML…
+[21:19:25 INFO]: [oGraves] CONSOLE started a storage migration from SQLite to YAML.
+[21:19:25 INFO]: [oGraves] Storage migration SQLite -> YAML finished: 0 records copied and verified (graves 0, loot log entries 0, notifications 0) in 8 ms. Old target data: not needed, the target was empty.
+[21:19:25 INFO]: Graves » Copied and verified 0 records. Switch to YAML now
+[21:19:33 INFO]: Graves » Source and target storage are the same.
+[21:19:37 INFO]: [oGraves] CONSOLE reloaded the configuration.
+[21:19:37 INFO]: [oGraves] Using YAML storage.
+[21:19:37 WARN]: [oGraves] Reload checks: 7 OK, 1 warning, 0 failed (1 ms)
+[21:19:37 WARN]: [oGraves]   WARN Storage: YAML · schema 2 · 0 ms - a migration is running, changes are paused
+[21:19:37 INFO]: Graves » Reloaded with 1 problems. Run /grave status for details.
+[21:19:37 INFO]: [oGraves] Loaded 0 grave(s).
+[21:19:45 INFO]: Graves » Only players can use this command.
+[21:19:49 INFO]: Graves » Status
+[21:19:49 INFO]:   • Version: 1.3.0+670e613 on Paper 26.3 ✔
+[21:19:49 INFO]:   • Storage: YAML · schema 2 · 0 ms ✔
+[21:19:49 INFO]:   • Language files: de, en ✔
+[21:19:49 INFO]:   • Config: No problems ✔
+[21:19:49 INFO]:   • Dependencies: SQLite, MySQL 9.2.0, HikariCP ✔
+[21:19:49 INFO]:   • Logging: CoreProtect not installed · log files · grave history · kept forever ✔
+[21:19:49 INFO]:   • Graves loaded: 0 active · 0 expired ✔
+[21:19:49 INFO]:   • Grave integrity: No problems ✔
+[21:19:49 INFO]: OK: 8 · Warnings: 0 · Failed: 0 · 0 ms
+[21:19:57 INFO]: System chat: Incorrect argument for command
+grave bogus<--[HERE]
+[21:20:01 INFO]: System chat: Stopping the server
+[21:20:01 INFO]: Stopping server
+[21:20:01 INFO]: [oGraves] Disabling oGraves v1.3.0+670e613
+[21:20:01 INFO]: Saving players
+[21:20:01 INFO]: Saving worlds
+[21:20:01 INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:overworld
+[21:20:01 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'minecraft:overworld'
+[21:20:01 INFO]: [ChunkHolderManager] Halted chunk system for world 'minecraft:overworld'
+[21:20:01 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'minecraft:overworld'
+[21:20:01 INFO]: [ChunkHolderManager] Saved 0 block chunks, 0 entity chunks, 0 poi chunks in world 'minecraft:overworld' in 0.00s
+[21:20:01 INFO]: [ChunkHolderManager] Waiting 60s for chunk I/O to halt for world 'minecraft:overworld'
+[21:20:01 INFO]: [ChunkHolderManager] Halted I/O scheduler for world 'minecraft:overworld'
+[21:20:01 INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_nether
+[21:20:01 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'minecraft:the_nether'
+[21:20:01 INFO]: [ChunkHolderManager] Halted chunk system for world 'minecraft:the_nether'
+[21:20:01 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'minecraft:the_nether'
+[21:20:01 INFO]: [ChunkHolderManager] Saved 0 block chunks, 0 entity chunks, 0 poi chunks in world 'minecraft:the_nether' in 0.00s
+[21:20:01 INFO]: [ChunkHolderManager] Waiting 60s for chunk I/O to halt for world 'minecraft:the_nether'
+[21:20:01 INFO]: [ChunkHolderManager] Halted I/O scheduler for world 'minecraft:the_nether'
+[21:20:01 INFO]: Saving chunks for level 'ServerLevel[world]'/minecraft:the_end
+[21:20:01 INFO]: [ChunkHolderManager] Waiting 60s for chunk system to halt for world 'minecraft:the_end'
+[21:20:01 INFO]: [ChunkHolderManager] Halted chunk system for world 'minecraft:the_end'
+[21:20:01 INFO]: [ChunkHolderManager] Saving all chunkholders for world 'minecraft:the_end'
+[21:20:01 INFO]: [ChunkHolderManager] Saved 0 block chunks, 0 entity chunks, 0 poi chunks in world 'minecraft:the_end' in 0.00s
+[21:20:01 INFO]: [ChunkHolderManager] Waiting 60s for chunk I/O to halt for world 'minecraft:the_end'
+[21:20:01 INFO]: [ChunkHolderManager] Halted I/O scheduler for world 'minecraft:the_end'
+[21:20:01 INFO]: Waiting for all RegionFile I/O tasks to complete...
+[21:20:01 INFO]: All RegionFile I/O tasks to complete
+[21:20:01 INFO]: [MoonriseCommon] Awaiting termination of worker pool for up to 60s...
+[21:20:01 INFO]: [MoonriseCommon] Awaiting termination of I/O pool for up to 60s...
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1797196663315.json
+
+BUILD SUCCESSFUL in 2m 31s
+4 actionable tasks: 4 executed
+Configuration cache entry stored.

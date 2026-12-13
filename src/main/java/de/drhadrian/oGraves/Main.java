@@ -399,30 +399,31 @@ public class Main extends JavaPlugin {
      * Global thread. Reopens the storage when needed and then loads the graves from it: they are read
      * on the storage thread while writes wait ("data is being migrated"), and swapped in on the
      * global thread, so no game thread waits for the storage and the old graves stay protected until
-     * the new ones are in (as in oShops). Completes with true if the storage was reopened.
+     * the new ones are in (as in oShops). Completes (on the global thread) once they are, with true if
+     * the storage was reopened.
      */
     private CompletableFuture<Boolean> reopenStorage(final StorageSettings settings, final boolean force) {
-        return this.storage.reopen(settings, force, this.threads.async(), this.threads.global()).thenApply(reopened -> {
+        return this.storage.reopen(settings, force, this.threads.async(), this.threads.global()).thenCompose(reopened -> {
             if (!reopened) {
-                return false;
+                return CompletableFuture.completedFuture(false);
             }
             if (this.storage.locked()) {
                 this.service.clearLoaded(); // tombstones stay protected by their hidden tag
-                return true;
+                return CompletableFuture.completedFuture(true);
             }
             final boolean froze = this.storage.freeze();
-            this.service.readAll().whenCompleteAsync((rows, error) -> {
+            return this.service.readAll().handleAsync((rows, error) -> {
                 if (froze) {
                     this.storage.unfreeze();
                 }
                 if (error != null) {
                     this.getSLF4JLogger().error("Could not load the graves from the storage; the graves loaded before stay active", error);
-                    return;
+                    return true;
                 }
                 this.service.apply(rows);
                 this.service.showLoaded();
+                return true;
             }, this.threads.global());
-            return true;
         });
     }
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.PlacementFinderTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-13T21:26:37.280Z" hostname="runnervm5g69j" time="0.012">
+  <properties/>
+  <testcase name="prefersGoingUpOverDownAtTheSameDistance()" classname="de.drhadrian.oGraves.grave.PlacementFinderTest" time="0.005"/>
+  <testcase name="exactSpotWhenBothBlocksAreFree()" classname="de.drhadrian.oGraves.grave.PlacementFinderTest" time="0.001"/>
+  <testcase name="movesNextToABlockedBase()" classname="de.drhadrian.oGraves.grave.PlacementFinderTest" time="0.001"/>
+  <testcase name="staysInsideTheWorldHeight()" classname="de.drhadrian.oGraves.grave.PlacementFinderTest" time="0.001"/>
+  <testcase name="nullWhenNothingFitsWithinTheRadius()" classname="de.drhadrian.oGraves.grave.PlacementFinderTest" time="0.001"/>
+  <testcase name="movesWhenOnlyTheHeadPositionIsBlocked()" classname="de.drhadrian.oGraves.grave.PlacementFinderTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

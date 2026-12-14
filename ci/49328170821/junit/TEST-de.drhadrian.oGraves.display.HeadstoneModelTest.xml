@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.display.HeadstoneModelTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T15:58:15.058Z" hostname="runnervm5g69j" time="0.311">
+  <properties/>
+  <testcase name="theFrontIsFlatWhereTheEngravingGoes()" classname="de.drhadrian.oGraves.display.HeadstoneModelTest" time="0.045"/>
+  <testcase name="shortNamesAreEngravedLongOnesGetRip()" classname="de.drhadrian.oGraves.display.HeadstoneModelTest" time="0.047"/>
+  <testcase name="textShrinksToFitButNeverGrowsPastTheMaximum()" classname="de.drhadrian.oGraves.display.HeadstoneModelTest" time="0.034"/>
+  <testcase name="theModelStaysInsideItsBlock()" classname="de.drhadrian.oGraves.display.HeadstoneModelTest" time="0.038"/>
+  <testcase name="everyPartIsARealBlock()" classname="de.drhadrian.oGraves.display.HeadstoneModelTest" time="0.033"/>
+  <testcase name="theEngravingIsOnTheSideTheFaceLooksAt()" classname="de.drhadrian.oGraves.display.HeadstoneModelTest" time="0.051"/>
+  <testcase name="theHeadRestsOnTheStone()" classname="de.drhadrian.oGraves.display.HeadstoneModelTest" time="0.058"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

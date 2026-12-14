@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.health.HealthChecksTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-14T08:50:18.479Z" hostname="runnervm5g69j" time="0.299">
+  <properties/>
+  <testcase name="integrityReportsAChangedTombstone()" classname="de.drhadrian.oGraves.health.HealthChecksTest" time="0.026"/>
+  <testcase name="gravesCountsActiveAndExpired()" classname="de.drhadrian.oGraves.health.HealthChecksTest" time="0.025"/>
+  <testcase name="anUnusableCoreProtectIsAWarning()" classname="de.drhadrian.oGraves.health.HealthChecksTest" time="0.034"/>
+  <testcase name="checksNeverChangeAnything()" classname="de.drhadrian.oGraves.health.HealthChecksTest" time="0.025"/>
+  <testcase name="loggingWithoutCoreProtectIsFine()" classname="de.drhadrian.oGraves.health.HealthChecksTest" time="0.051"/>
+  <testcase name="loggingShowsWhatIsTurnedOff()" classname="de.drhadrian.oGraves.health.HealthChecksTest" time="0.098"/>
+  <testcase name="gravesFailWhileTheStorageIsLocked()" classname="de.drhadrian.oGraves.health.HealthChecksTest" time="0.037"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

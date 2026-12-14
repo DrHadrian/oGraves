@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.PluginShutdownTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-14T08:50:09.641Z" hostname="runnervm5g69j" time="2.249">
+  <properties/>
+  <testcase name="aNormalDisableClosesEverything()" classname="de.drhadrian.oGraves.PluginShutdownTest" time="2.149"/>
+  <testcase name="aFailingStepStillClosesTheStorage()" classname="de.drhadrian.oGraves.PluginShutdownTest" time="0.1"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+]]></system-err>
+</testsuite>

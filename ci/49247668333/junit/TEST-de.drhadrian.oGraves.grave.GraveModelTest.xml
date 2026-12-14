@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.GraveModelTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-14T08:50:17.455Z" hostname="runnervm5g69j" time="0.4">
+  <properties/>
+  <testcase name="trustedPlayersRoundTripAndSkipGarbage()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.028"/>
+  <testcase name="trustRules()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.027"/>
+  <testcase name="emptyListEncodes()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.022"/>
+  <testcase name="corruptItemDataIsRejected()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.028"/>
+  <testcase name="itemsSurviveEncodingWithSlotsAndEnchantments()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.121"/>
+  <testcase name="recordKeepsEveryField()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.052"/>
+  <testcase name="unreadableContentsAreKeptUnchanged()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.028"/>
+  <testcase name="headFacesWhereThePlayerLooked()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.026"/>
+  <testcase name="theHeadstoneTurnsWithTheHead()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.028"/>
+  <testcase name="slotsOutsideThePlayerInventoryBecomeNoSlot()" classname="de.drhadrian.oGraves.grave.GraveModelTest" time="0.036"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

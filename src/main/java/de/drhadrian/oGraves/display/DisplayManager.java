@@ -131,7 +131,7 @@ public class DisplayManager {
             final Component wanted = this.text(grave);
             if (text != null && text.isValid()) {
                 if (!Objects.equals(content, wanted)) {
-                    text.text(wanted);
+                    DisplayText.set(text, wanted);
                     content = wanted;
                 }
             } else {

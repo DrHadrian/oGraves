@@ -258,40 +258,56 @@ public class Main extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        // Each step on its own: one that fails is logged and the rest still runs, above all closing the storage.
         if (this.ticker != null) {
-            this.ticker.cancel();
-            this.ticker = null;
+            this.disableStep("stop the expiry task", () -> {
+                this.ticker.cancel();
+                this.ticker = null;
+            });
         }
         if (this.retention != null) {
-            this.retention.cancel();
-            this.retention = null;
+            this.disableStep("stop the retention task", () -> {
+                this.retention.cancel();
+                this.retention = null;
+            });
         }
         if (this.dialogs != null) {
-            this.dialogs.open().closeAll();
+            this.disableStep("close the open dialogs", () -> this.dialogs.open().closeAll());
         }
         if (this.service != null) {
-            this.service.menus().closeEverythingNow();
+            this.disableStep("close the open grave menus", () -> this.service.menus().closeEverythingNow());
         }
         if (this.translations != null) {
-            this.translations.unload();
+            this.disableStep("unload the lang files", this.translations::unload);
         }
         if (this.displays != null) {
-            this.displays.hideAll();
+            this.disableStep("remove the grave texts and stones", this.displays::hideAll);
         }
         if (this.migrations != null) {
-            this.migrations.cancelRunning();
+            this.disableStep("stop a running migration", this.migrations::cancelRunning);
         }
         if (this.service != null) {
-            this.service.returnHandOvers(); // items on their way to a player go back into their grave first
+            // items on their way to a player go back into their grave first
+            this.disableStep("return items that were on their way to a player", this.service::returnHandOvers);
         }
         if (this.storage != null) {
-            this.storage.close(); // finishes every queued write first
+            this.disableStep("close the storage", this.storage::close); // finishes every queued write first
         }
         if (this.actionLog != null) {
-            this.actionLog.close(); // writes every queued line first
+            this.disableStep("close the log file", this.actionLog::close); // writes every queued line first
         }
         Threads.install(null);
     }
+
+    /** One step of {@link #onDisable()}: a failure is logged and the remaining steps still run. */
+    private void disableStep(final String what, final Runnable step) {
+        try {
+            step.run();
+        } catch (final RuntimeException | LinkageError e) {
+            this.getSLF4JLogger().error("Could not " + what + " while disabling; the rest goes on.", e);
+        }
+    }
+
 
     /** Where code runs; for subclasses in tests. */
     protected Threads threads() {

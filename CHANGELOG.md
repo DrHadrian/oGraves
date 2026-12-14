@@ -22,6 +22,9 @@ Supported: Paper 26.3 and Folia 26.3 (the same jar; not yet tested on a real Fol
 - CI boots a real Paper and a real Folia server with the plugin and runs `/grave` commands from the console; `./gradlew runFolia` starts a local Folia test server.
 - `/grave status` reads the config problems and the shared `Lang` lists through volatile fields: status runs on the caller's thread (on Folia a region thread), reload on the global thread.
 
+### Fixed
+- Folia: stopping the server threw an error in `onDisable` ("Error occurred while disabling") when graves were shown. That skipped everything after it, including returning items that were on their way to a player and closing the storage, so writes queued in the last moments could be lost. The texts and stones are now only forgotten while the server stops (they are never saved, and Folia can't remove entities from its shutdown thread), and every step of `onDisable` runs on its own: one that fails is logged and the rest still runs.
+
 ## [1.2.0] - 2026-11-01
 
 Supported: Paper 26.3, Java 25. Optional: CoreProtect 24.0+ (API 12).

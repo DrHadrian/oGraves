@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.display.DisplayTextTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-24T15:31:06.365Z" hostname="runnervmee2he" time="0.029">
+  <properties/>
+  <testcase name="argumentsAreVirtualComponentsWithAnEmptyFallback()" classname="de.drhadrian.oGraves.display.DisplayTextTest" time="0.0"/>
+  <testcase name="anEmptyTextGoesFirstSoTheServerAlwaysSendsTheNewOne()" classname="de.drhadrian.oGraves.display.DisplayTextTest" time="0.029"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

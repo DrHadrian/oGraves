@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.log.ActionLogTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-24T15:31:10.744Z" hostname="runnervmee2he" time="0.265">
+  <properties/>
+  <testcase name="playerTextIsCutTo100Characters()" classname="de.drhadrian.oGraves.log.ActionLogTest" time="0.032"/>
+  <testcase name="linesGoToTheFileOfTheirDayInOrder()" classname="de.drhadrian.oGraves.log.ActionLogTest" time="0.026"/>
+  <testcase name="oldDailyFilesAreDeletedAndNothingElse()" classname="de.drhadrian.oGraves.log.ActionLogTest" time="0.032"/>
+  <testcase name="valuesWithSpacesQuotesOrEqualsAreQuotedAndEscaped()" classname="de.drhadrian.oGraves.log.ActionLogTest" time="0.043"/>
+  <testcase name="aPlayerActorComesWithTheirUuidAndAMissingWorldWithItsId()" classname="de.drhadrian.oGraves.log.ActionLogTest" time="0.03"/>
+  <testcase name="itemsAreAddedUpPerItemInPlainEnglish()" classname="de.drhadrian.oGraves.log.ActionLogTest" time="0.036"/>
+  <testcase name="turnedOffNothingIsWritten()" classname="de.drhadrian.oGraves.log.ActionLogTest" time="0.033"/>
+  <testcase name="aLineHasTimePluginActionActorPlaceAndFields()" classname="de.drhadrian.oGraves.log.ActionLogTest" time="0.029"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

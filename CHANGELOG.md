@@ -13,6 +13,7 @@ Supported: Paper 26.3 and Folia 26.3 (the same jar; not yet tested on a real Fol
 - Shared `Threads` class, and `Sounds.MILESTONE`, `COMMUNITY_GOAL` and `HOVER` (shared with the other plugins).
 
 ### Changed
+- **Chat colours: the o-net raspberry palette** (decided 24 Dec 2026), the same as the o-net website's dark mode: `<primary>` #F2798F, `<hl>` #EAEBEF (white), `<success>` #74D3B3, `<error>` #FFA474, `<warn>` #F2C14E, `<muted>` #909298, base text #BABDC6; `<separator>` stays #555555. Shared class `Palette` changed; the new shared `PaletteColoursTest` checks it against a copy of the website's `colours.json` (`src/test/resources/kit/`). Language files are unchanged.
 - `/grave reload` and storage switches no longer pause the server while a database connects: the new storage is opened in the background while the old one keeps working (the same storage type, e.g. other MySQL settings, is closed first and locked until then), then takes over on the global thread, and the old one finishes its queued writes and closes in the background. The answer comes once the graves from the new storage are in (before, it could report "a migration is running" while they were still being read). A migration can't start while a reload reconnects (new message `storage.reconnecting`).
 - A death only uses blocks of its own region for the grave (always the case on Paper).
 - `/grave tp` to a grave in another region lands on top of the tombstone.

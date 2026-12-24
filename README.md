@@ -345,15 +345,15 @@ All messages are in `plugins/oGraves/lang/en.yml` and `lang/de.yml` and use [Min
 | Tag | Shows |
 |---|---|
 | `<prefix>` | The chat prefix, `Graves » ` (name from `prefix-name`) |
-| `<primary>` | Headings and clickable text (`#4DA3FF`) |
+| `<primary>` | Headings and clickable text (`#F2798F`) |
 | `<separator>` | The `»`, bullets and dividers (`#555555`) |
-| `<hl>` | Values: amounts, items, players, coordinates, times (`#FFD166`) |
-| `<success>` | Successful actions (`#5BD17A`) |
-| `<error>` | Errors and denied actions (`#FF5C5C`) |
-| `<warn>` | Warnings (`#FFA94D`) |
-| `<muted>` | Hints and secondary info (`#7A808A`) |
+| `<hl>` | Values: amounts, items, players, coordinates, times (`#EAEBEF`) |
+| `<success>` | Successful actions (`#74D3B3`) |
+| `<error>` | Errors and denied actions (`#FFA474`) |
+| `<warn>` | Warnings (`#F2C14E`) |
+| `<muted>` | Hints and secondary info (`#909298`) |
 
-Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessage tags work too, but to keep the look consistent with the other plugins, stick to the tags above.
+Text without a tag is shown in the base colour `#BABDC6`. All standard MiniMessage tags work too, but to keep the look consistent with the other plugins, stick to the tags above.
 
 <details>
 <summary><b>Every message and its arguments</b></summary>

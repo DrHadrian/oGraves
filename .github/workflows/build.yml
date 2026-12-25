@@ -63,6 +63,17 @@ jobs:
           ./gradlew -q dependencies --configuration testRuntimeClasspath 2>&1 \
             | grep -E "mockbukkit|junit-jupiter-api|paper-api|sqlite-jdbc" | sort -u > dependencies.txt || true
 
+      - name: Upload results for the ci-results branch
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-build
+          path: |
+            build.log
+            dependencies.txt
+            build/test-results/test/*.xml
+          if-no-files-found: ignore
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -78,20 +89,97 @@ jobs:
           name: oGraves-jar
           path: build/libs/*.jar
 
-      # Build log, JUnit XML and (once) the API sources go to the ci-results branch,
-      # so they can be read with plain git.
+  # Boots a real Paper server with the plugin and runs /grave commands from the console.
+  paper-smoke:
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Boot a real Paper server and run /grave commands
+        run: .github/scripts/smoke.sh runServer run paper.log
+      - name: Upload the server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-paper
+          path: paper.log
+          if-no-files-found: ignore
+
+  # The same on a real Folia server (regionised threads), when a Folia build for our Minecraft version exists.
+  folia-smoke:
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is there a Folia build for 26.3?
+        id: folia
+        run: |
+          if curl -sf "https://fill.papermc.io/v3/projects/folia/versions/26.3/builds" | grep -q '"id"'; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Folia smoke test skipped::No Folia build for Minecraft 26.3 is published yet"
+            echo "skipped: no Folia build for 26.3" > folia.log
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.folia.outputs.available == 'true'
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.folia.outputs.available == 'true'
+      - name: Boot a real Folia server and run /grave commands
+        if: steps.folia.outputs.available == 'true'
+        run: .github/scripts/smoke.sh runFolia run-folia folia.log
+      - name: Upload the server log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-folia
+          path: folia.log
+          if-no-files-found: ignore
+
+  # Build log, JUnit XML, server logs and (once) the API sources go to the ci-results branch,
+  # so they can be read with plain git.
+  publish:
+    runs-on: ubuntu-latest
+    needs: [build, paper-smoke, folia-smoke]
+    if: always() && github.event_name != 'pull_request'
+    steps:
+      - name: Download the results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: /tmp/results
       - name: Publish results to the ci-results branch
-        if: always() && github.event_name != 'pull_request'
         env:
           TOKEN: ${{ github.token }}
-          STATUS: ${{ job.status }}
+          BUILD: ${{ needs.build.result }}
+          PAPER: ${{ needs.paper-smoke.result }}
+          FOLIA: ${{ needs.folia-smoke.result }}
         run: |
           set -e
           out="/tmp/out/ci/${GITHUB_RUN_ID}"
           mkdir -p "$out"
-          cp build.log dependencies.txt "$out/" 2>/dev/null || true
-          if [ -d build/test-results/test ]; then cp -r build/test-results/test "$out/junit"; rm -rf "$out/junit/binary"; fi
-          printf 'run=%s\nsha=%s\nref=%s\nstatus=%s\n' "$GITHUB_RUN_ID" "$GITHUB_SHA" "$GITHUB_REF_NAME" "$STATUS" > "$out/summary.txt"
+          r=/tmp/results
+          cp "$r/results-build/build.log" "$r/results-build/dependencies.txt" "$out/" 2>/dev/null || true
+          if [ -d "$r/results-build/build/test-results/test" ]; then
+            mkdir -p "$out/junit"; cp "$r"/results-build/build/test-results/test/*.xml "$out/junit/" 2>/dev/null || true
+          fi
+          cp "$r/results-paper/paper.log" "$out/" 2>/dev/null || true
+          cp "$r/results-folia/folia.log" "$out/" 2>/dev/null || true
+          status=success
+          for s in "$BUILD" "$PAPER" "$FOLIA"; do [ "$s" = success ] || status=failure; done
+          printf 'run=%s\nsha=%s\nref=%s\nstatus=%s\nbuild=%s\npaper-smoke=%s\nfolia-smoke=%s\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_SHA" "$GITHUB_REF_NAME" "$status" "$BUILD" "$PAPER" "$FOLIA" > "$out/summary.txt"
+          if grep -q '^skipped' "$out/folia.log" 2>/dev/null; then echo "folia-note=no Folia build for 26.3 yet" >> "$out/summary.txt"; fi
           remote="https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}"
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -101,16 +189,13 @@ jobs:
           mkdir -p /tmp/ci/ci
           cp -r /tmp/out/ci/* /tmp/ci/ci/
           # Paper API and MockBukkit sources, for reading the exact API offline (only once per version).
-          paper=$(find ~/.gradle/caches/modules-2/files-2.1/io.papermc.paper/paper-api -name 'paper-api-*.jar' ! -name '*sources*' 2>/dev/null | head -1 || true)
-          if [ -n "$paper" ]; then
-            version=$(basename "$paper" .jar | sed 's/^paper-api-//')
-            if [ ! -f "/tmp/ci/api/paper-api-${version}-sources.jar" ]; then
-              mkdir -p /tmp/ci/api
-              curl -sfL -o "/tmp/ci/api/paper-api-${version}-sources.jar" \
-                "https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/${version}/paper-api-${version}-sources.jar" || echo "paper-api sources not found for ${version}"
-              curl -sfL -o "/tmp/ci/api/mockbukkit-v26.3-4.134.1-sources.jar" \
-                "https://repo1.maven.org/maven2/org/mockbukkit/mockbukkit/mockbukkit-v26.3/4.134.1/mockbukkit-v26.3-4.134.1-sources.jar" || echo "MockBukkit sources not found"
-            fi
+          version=$(grep 'paper-api' "$out/dependencies.txt" 2>/dev/null | grep -o '26\.3\.build\.[0-9][0-9]*' | sort -V | tail -1 || true)
+          if [ -n "$version" ] && [ ! -f "/tmp/ci/api/paper-api-${version}-sources.jar" ]; then
+            mkdir -p /tmp/ci/api
+            curl -sfL -o "/tmp/ci/api/paper-api-${version}-sources.jar" \
+              "https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/${version}/paper-api-${version}-sources.jar" || echo "paper-api sources not found for ${version}"
+            curl -sfL -o "/tmp/ci/api/mockbukkit-v26.3-4.134.1-sources.jar" \
+              "https://repo1.maven.org/maven2/org/mockbukkit/mockbukkit/mockbukkit-v26.3/4.134.1/mockbukkit-v26.3-4.134.1-sources.jar" || echo "MockBukkit sources not found"
           fi
           cd /tmp/ci
           # keep the 30 newest runs

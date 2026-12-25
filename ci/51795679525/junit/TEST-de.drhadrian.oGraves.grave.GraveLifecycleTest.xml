@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.GraveLifecycleTest" tests="21" skipped="0" failures="0" errors="0" timestamp="2026-12-25T13:56:55.524Z" hostname="runnervmee2he" time="0.744">
+  <properties/>
+  <testcase name="strangersCantLootTrustedPlayersCanAndTheOwnerIsTold()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.034"/>
+  <testcase name="ownersAreWarnedOnceShortlyBeforeExpiry()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.036"/>
+  <testcase name="solidBlocksAreReplacedAndPutBackAfterwards()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.03"/>
+  <testcase name="theStyleIsKeptPerGrave()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.059"/>
+  <testcase name="expiredGravesLoseTheTombstoneKeepTheItemsAndTellTheOfflineOwner()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.029"/>
+  <testcase name="containersAndOtherGravesAreNeverReplaced()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.034"/>
+  <testcase name="trustNeedsThePermissionAndOwnership()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.03"/>
+  <testcase name="noGraveWithKeepInventoryNothingToDropOnlyXpTheVoidOrWithoutPermission()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.026"/>
+  <testcase name="untrustingTakesTheRightAway()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.029"/>
+  <testcase name="extendingAndRemovingNeedTheirPermissions()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.037"/>
+  <testcase name="aRollbackThatPutTheOriginalBlocksBackIsRepaired()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.03"/>
+  <testcase name="graveBlocksCantBeBroken()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.031"/>
+  <testcase name="staffRestoreGivesEverythingBackAndRemovesTheGrave()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.028"/>
+  <testcase name="lockedStorageMeansVanillaDrops()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.026"/>
+  <testcase name="ownerGetsEverythingBackIntoTheSameSlotsAndTheGraveDisappears()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.036"/>
+  <testcase name="expiredGravesCantBeLootedByTheOwner()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.039"/>
+  <testcase name="deathCreatesAGraveWithTheItemsAndXpAndATombstone()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.033"/>
+  <testcase name="headCarriesTheTagEvenWithoutStorage()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.032"/>
+  <testcase name="theMenuTakesSingleStacksAndRejectsStaleClicks()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.07"/>
+  <testcase name="graveSurvivesAReload()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.042"/>
+  <testcase name="aFullInventoryLeavesTheRestInTheGrave()" classname="de.drhadrian.oGraves.grave.GraveLifecycleTest" time="0.026"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

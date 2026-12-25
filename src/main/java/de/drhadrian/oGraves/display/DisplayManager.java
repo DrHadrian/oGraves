@@ -36,6 +36,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 
 /**
  * What a grave shows with entities: the floating text above it (owner's name and time left) and,
@@ -62,6 +63,8 @@ public class DisplayManager {
     private final NamespacedKey graveKey;
     private final Map<UUID, Shown> shown = new ConcurrentHashMap<>(); // read and changed by every region (Folia)
     private volatile PluginConfig config;
+    /** Whether the server is shutting down (replaced in tests). */
+    private volatile BooleanSupplier stopping = DisplayManager::serverStopping;
 
     /** What is shown for one grave; the text is null when floating text is off, the model empty for other styles. */
     private record Shown(@Nullable TextDisplay text, @Nullable Component content, List<Display> model) {
@@ -158,10 +161,33 @@ public class DisplayManager {
         }
     }
 
+    /**
+     * Removes every text and stone. While the server stops they are only forgotten: they are never
+     * saved, so they vanish with the shutdown, and Folia can't remove entities from its shutdown thread
+     * (it throws there).
+     */
     public void hideAll() {
+        if (this.stopping.getAsBoolean()) {
+            this.shown.clear();
+            return;
+        }
         for (final UUID id : List.copyOf(this.shown.keySet())) {
             this.hide(id);
         }
+    }
+
+    /** True while the server shuts down; false where the server can't tell (test servers). */
+    static boolean serverStopping() {
+        try {
+            return Bukkit.isStopping();
+        } catch (final RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** For tests: what tells whether the server is shutting down. */
+    void stoppingCheck(final BooleanSupplier check) {
+        this.stopping = check;
     }
 
     public Set<UUID> shownIds() {

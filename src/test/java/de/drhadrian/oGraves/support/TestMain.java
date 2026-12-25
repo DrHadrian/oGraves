@@ -23,6 +23,8 @@ public class TestMain extends Main {
 
     /** Graves whose floating text would be shown, for assertions. */
     public final Set<UUID> shownTexts = ConcurrentHashMap.newKeySet();
+    /** Makes removing every display throw, like Folia does for entities on its shutdown thread. */
+    public volatile boolean failHideAll;
     /** {@code logging.coreprotect} at each CoreProtect lookup (startup, reload), and what was found. */
     public final List<Boolean> blockLogRequests = new ArrayList<>();
     public final List<BlockLogs.Resolved> blockLogResults = new ArrayList<>();
@@ -59,6 +61,9 @@ public class TestMain extends Main {
 
             @Override
             public void hideAll() {
+                if (TestMain.this.failHideAll) {
+                    throw new NullPointerException("simulated: Folia can't remove entities while it shuts down");
+                }
                 TestMain.this.shownTexts.clear();
             }
 

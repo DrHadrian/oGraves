@@ -24,6 +24,7 @@ Supported: Paper 26.3 and Folia 26.3 (the same jar; not yet tested on a real Fol
 
 ### Fixed
 - Folia: stopping the server threw an error in `onDisable` ("Error occurred while disabling") when graves were shown. That skipped everything after it, including returning items that were on their way to a player and closing the storage, so writes queued in the last moments could be lost. The texts and stones are now only forgotten while the server stops (they are never saved, and Folia can't remove entities from its shutdown thread), and every step of `onDisable` runs on its own: one that fails is logged and the rest still runs.
+- The text over a grave now changes for players when only its values change, so the time left counts down and a new owner name shows. The server compared the texts before filling in their values, so it saw no change and sent nothing.
 
 ## [1.2.0] - 2026-11-01
 

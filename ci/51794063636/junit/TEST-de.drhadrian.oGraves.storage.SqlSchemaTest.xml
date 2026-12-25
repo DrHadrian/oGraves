@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.storage.SqlSchemaTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-25T13:44:32.512Z" hostname="runnervmee2he" time="1.144">
+  <properties/>
+  <testcase name="[1] SQLITE" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.028"/>
+  <testcase name="[2] MARIADB" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.545"/>
+  <testcase name="[3] MYSQL" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.211"/>
+  <testcase name="[1] SQLITE" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.011"/>
+  <testcase name="[2] MARIADB" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.024"/>
+  <testcase name="[3] MYSQL" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.05"/>
+  <testcase name="[1] MARIADB" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.039"/>
+  <testcase name="[2] MYSQL" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.086"/>
+  <testcase name="[1] SQLITE" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.012"/>
+  <testcase name="[2] MARIADB" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.037"/>
+  <testcase name="[3] MYSQL" classname="de.drhadrian.oGraves.storage.SqlSchemaTest" time="0.06"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

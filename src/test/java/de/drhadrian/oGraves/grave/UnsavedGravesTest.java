@@ -12,6 +12,7 @@ import de.drhadrian.oGraves.support.PluginTestBase;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.damage.DamageType;
 import org.bukkit.entity.Player;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
@@ -226,8 +228,10 @@ class UnsavedGravesTest extends PluginTestBase {
     }
 
     /** After {@link #stop()}: the grave as the next start would read it from the configured storage. */
-    private GraveRecord storedAfterStop() {
-        final StorageSettings settings = StorageSettings.load(this.plugin.getConfig(), this.plugin.getDataFolder(), this.plugin.getSLF4JLogger());
+    private GraveRecord storedAfterStop() throws Exception {
+        final YamlConfiguration onDisk = new YamlConfiguration(); // as the next start reads it, also after a change by hand
+        onDisk.load(new File(this.plugin.getDataFolder(), "config.yml"));
+        final StorageSettings settings = StorageSettings.load(onDisk, this.plugin.getDataFolder(), this.plugin.getSLF4JLogger());
         try (StorageBackend backend = StorageBackends.create(settings.type(), settings, this.plugin.getSLF4JLogger(), true)) {
             backend.open().join();
             return backend.graves().find(this.grave.id()).join();
@@ -360,6 +364,7 @@ class UnsavedGravesTest extends PluginTestBase {
         assertEquals(5, count(loaded.items(), Material.BREAD), "nothing doubled");
         assertEquals(7, loaded.xp());
         assertFalse(loaded.handingOver());
+        this.ticks(SECOND); // saved by the next pass, once writes are allowed again
         assertEquals(3, count(this.storedNow(), Material.DIAMOND), "and are stored");
         assertEquals(0, count(this.staff, Material.DIAMOND));
     }
@@ -384,6 +389,7 @@ class UnsavedGravesTest extends PluginTestBase {
         assertNotNull(loaded);
         assertEquals(3, count(loaded.items(), Material.DIAMOND), "the diamonds are in the storage used now");
         assertEquals(5, count(loaded.items(), Material.BREAD), "nothing doubled");
+        this.ticks(SECOND);
         assertEquals(3, count(this.storedNow(), Material.DIAMOND));
     }
 
@@ -396,7 +402,7 @@ class UnsavedGravesTest extends PluginTestBase {
         this.startReconnectingReload();
 
         awaitGravesLoaded(this.server, this.storage());
-        this.ticks(3);
+        this.ticks(SECOND);
 
         assertEquals(3, count(this.owner, Material.DIAMOND), "given once");
         assertEquals(5, count(this.owner, Material.BREAD));
@@ -429,5 +435,308 @@ class UnsavedGravesTest extends PluginTestBase {
         assertEquals("looted", stored.state(), "stays looted");
         assertEquals(0, count(stored, Material.DIAMOND), "nothing doubled");
         assertFalse(this.actionLog().contains("GRAVE_NOT_SAVED"));
+    }
+
+    // ------------------------------------------------------------------ audit of PR #8 (F1 to F6; the first six from AuditPr8Test)
+
+    /** The diamonds come back during a migration to YAML (refused), and the migration ends. */
+    private void backDuringAMigrationToYaml() throws Exception {
+        this.startDiamondHandOver();
+        this.startMigrationToYaml();
+        this.returnEveryHandOver();
+        this.ticksUntil(() -> this.storage().writable(), "the migration ended");
+    }
+
+    private void assertNotLostSilently(final GraveRecord stored) throws IOException {
+        assertTrue(count(stored, Material.DIAMOND) == 3 || this.actionLog().contains("GRAVE_NOT_SAVED"),
+            "diamonds neither in the storage used next (" + count(stored, Material.DIAMOND) + ") nor in the log");
+    }
+
+    /** What a migration into the active storage puts there instead: this grave with one emerald. */
+    private GraveRecord withOneEmerald() {
+        final List<GraveItem> items = this.grave.items();
+        this.grave.items(List.of(new GraveItem(0, new ItemStack(Material.EMERALD, 1))));
+        final GraveRecord replaced = this.grave.record();
+        this.grave.items(items);
+        return replaced;
+    }
+
+    /**
+     * The diamonds come back while writes are paused, then a migration into the active storage replaces
+     * its data (here: by hand, then the reload such a migration ends with) and reconnecting fails.
+     * Afterwards the storage holds the replaced data again and is locked.
+     */
+    private GraveRecord replacedThenReconnectFails() throws Exception {
+        this.startDiamondHandOver();
+        assertTrue(this.storage().freeze());
+        this.returnEveryHandOver();
+        this.storage().unfreeze();
+        final StorageSettings settings = this.storage().settings();
+        final Path db = settings.sqliteFile().toPath();
+        final GraveRecord replaced = this.withOneEmerald();
+        this.storage().backend().flush().join();
+        for (final String end : List.of("", "-wal", "-shm")) {
+            Files.deleteIfExists(db.resolveSibling("graves.db" + end));
+        }
+        Files.writeString(db, "this is not a database, so opening it fails. ".repeat(200));
+        this.plugin.reloadStorage(true); // what the end of a migration into the active storage does
+        this.ticksUntil(() -> !this.storage().reopening(), "reconnect failed");
+        assertTrue(this.storage().locked(), "precondition: locked");
+        for (final String end : List.of("", "-wal", "-shm")) {
+            Files.deleteIfExists(db.resolveSibling("graves.db" + end));
+        }
+        try (StorageBackend backend = StorageBackends.create(StorageType.SQLITE, settings, this.plugin.getSLF4JLogger(), false)) {
+            backend.open().join();
+            backend.graves().save(replaced);
+            backend.flush().join();
+        }
+        return replaced;
+    }
+
+    /** F2 (audit p1): the server stops right after "switch now", while the new storage is still being opened. */
+    @Test
+    void theServerStopsRightAfterSwitchNow() throws Exception {
+        this.backDuringAMigrationToYaml();
+        this.ticks(SECOND);
+        this.plugin.configFile().set("storage.type", "yaml");
+        this.plugin.reload();
+        this.stop();
+        this.assertNotLostSilently(this.storedAfterStop());
+    }
+
+    /** F2 (audit p1b): the same, but the other storage is open and its graves are being read. */
+    @Test
+    void theServerStopsWhileSwitchNowReads() throws Exception {
+        this.backDuringAMigrationToYaml();
+        this.ticks(SECOND);
+        this.plugin.configFile().set("storage.type", "yaml");
+        this.plugin.reload();
+        this.ticksUntil(() -> this.storage().state() == StorageManager.State.MIGRATING, "reading");
+        this.stop();
+        this.assertNotLostSilently(this.storedAfterStop());
+    }
+
+    /** F2: storage.type changed by hand in config.yml (no reload), then a restart. */
+    @Test
+    void storageTypeChangedByHandThenARestart() throws Exception {
+        this.backDuringAMigrationToYaml();
+        this.ticks(SECOND);
+        this.plugin.configFile().set("storage.type", "yaml"); // only the file, as an admin's editor would
+        this.stop();
+        assertNotNull(this.storedAfterStop(), "precondition: the next start reads the YAML copy");
+        this.assertNotLostSilently(this.storedAfterStop());
+        assertTrue(lineWith(this.actionLog(), "GRAVE_NOT_SAVED").contains("3x minecraft:diamond"));
+    }
+
+    /** F3 (audit p2): the grave is saved for another reason before the once-a-second pass; then "switch now". */
+    @Test
+    void anotherSaveBeforeThePassThenSwitchNow() throws Exception {
+        this.owner.addAttachment(this.plugin, Permissions.TRUST, true);
+        this.backDuringAMigrationToYaml();
+        assertEquals(1, field(this.service(), "unsaved", Map.class).size(), "precondition: not saved by the pass yet");
+        assertTrue(this.service().trust(this.owner, this.grave, this.staff.getUniqueId(), "Staff"));
+        this.ticks(SECOND);
+        this.plugin.configFile().set("storage.type", "yaml");
+        this.plugin.reload();
+        awaitGravesLoaded(this.server, this.storage());
+        assertEquals(3, count(this.service().registry().byId(this.grave.id()).items(), Material.DIAMOND), "in the storage used now");
+    }
+
+    /** F3 with logging.history off: the grave is emptied right after the migration, then "switch now": it doesn't come back. */
+    @Test
+    void historyOffEmptiedRightAfterTheMigrationThenSwitchNow() throws Exception {
+        this.plugin.configFile().set("logging.history", false);
+        this.plugin.reload();
+        awaitGravesLoaded(this.server, this.storage());
+        this.backDuringAMigrationToYaml();
+        this.service().quickLoot(this.owner, this.grave);
+        this.ticks(3);
+        assertEquals(3, count(this.owner, Material.DIAMOND));
+        assertEquals(5, count(this.owner, Material.BREAD));
+        assertNull(this.storedNow(), "precondition: deleted (no history)");
+        this.ticks(SECOND);
+        this.plugin.configFile().set("storage.type", "yaml");
+        this.plugin.reload();
+        awaitGravesLoaded(this.server, this.storage());
+        this.ticks(SECOND);
+        assertEquals(StorageType.YAML, this.storage().backend().type());
+        assertNull(this.service().registry().byId(this.grave.id()), "the emptied grave doesn't come back with the bread");
+        assertNull(this.storedNow(), "and is deleted from the storage used now");
+    }
+
+    /** F1 (audit p3): a migration replaced the active data, reconnecting fails, a later reload works: the replaced data must stay. */
+    @Test
+    void replacedDataSurvivesAFailedReconnect() throws Exception {
+        this.replacedThenReconnectFails();
+        this.plugin.reloadStorage(false); // the admin reloads
+        awaitGravesLoaded(this.server, this.storage());
+        this.ticks(SECOND);
+        assertEquals(1, count(this.storedNow(), Material.EMERALD), "the data the migration put there is still there");
+        assertEquals(0, count(this.storedNow(), Material.DIAMOND), "no old data written over it");
+        assertTrue(lineWith(this.actionLog(), "GRAVE_NOT_SAVED").contains("reason=storage-replaced"));
+    }
+
+    /** F1: the same, but the server stops while that later reload reads the graves. */
+    @Test
+    void replacedDataSurvivesAStopDuringTheReloadAfterAFailedReconnect() throws Exception {
+        this.replacedThenReconnectFails();
+        this.plugin.reloadStorage(false);
+        this.ticksUntil(() -> this.storage().state() == StorageManager.State.MIGRATING, "the reload reads the graves");
+        this.stop();
+        final GraveRecord stored = this.storedAfterStop();
+        assertEquals(1, count(stored, Material.EMERALD), "the data the migration put there is still there");
+        assertEquals(0, count(stored, Material.DIAMOND), "no old data written over it");
+        assertTrue(lineWith(this.actionLog(), "GRAVE_NOT_SAVED").contains("3x minecraft:diamond"));
+    }
+
+    /**
+     * Replaced data together with a refused save, through a real migration into the active storage:
+     * nothing is written over what the migration put there, and the grave is logged.
+     */
+    @Test
+    void aRealMigrationIntoTheActiveStorageWithARefusedSave() throws Exception {
+        this.startMigrationToYaml(); // a YAML copy holding the grave with everything
+        this.ticksUntil(() -> this.storage().writable(), "the first migration ended");
+        this.startDiamondHandOver();
+        this.migrations().migrate(this.admin, StorageType.YAML, StorageType.SQLITE, true); // back into the active storage
+        this.ticksUntil(() -> this.storage().state() == StorageManager.State.MIGRATING, "the second migration froze writes");
+        this.returnEveryHandOver(); // the player left during the copy
+        awaitGravesLoaded(this.server, this.storage());
+        this.ticks(SECOND);
+        final GraveRecord stored = this.storedNow();
+        assertEquals(3, count(stored, Material.DIAMOND), "what the migration put there (the copy had the diamonds)");
+        assertEquals(3, count(this.service().registry().byId(this.grave.id()).items(), Material.DIAMOND), "loaded as stored, not doubled");
+        this.stop();
+        assertTrue(lineWith(this.actionLog(), "GRAVE_NOT_SAVED").contains("reason=storage-replaced"));
+    }
+
+    /** F4 (audit p4): items come back while the reload swaps the graves in (here called from inside apply, on the same thread). */
+    @Test
+    void itemsComeBackWhileTheReloadSwapsTheGravesIn() throws Exception {
+        this.startDiamondHandOver();
+        this.startReconnectingReload();
+        final boolean[] done = new boolean[1];
+        this.plugin.onHideAll = () -> {
+            if (!done[0]) {
+                done[0] = true;
+                try {
+                    this.returnEveryHandOver();
+                } catch (final ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        awaitGravesLoaded(this.server, this.storage());
+        assertTrue(done[0], "precondition: the hook ran");
+        this.ticks(SECOND);
+        final Grave loaded = this.service().registry().byId(this.grave.id());
+        assertEquals(3, count(loaded.items(), Material.DIAMOND), "the diamonds are in the loaded grave");
+        this.service().save(loaded); // any later save (warning, trust, expiry)
+        assertEquals(3, count(this.storedNow(), Material.DIAMOND), "and stay stored");
+        assertEquals(0, count(this.staff, Material.DIAMOND), "nothing doubled");
+    }
+
+    /**
+     * F4: a hand-over that ends on another thread (a region thread on Folia) while the reload swaps the
+     * graves in waits until the swap is done, then ends on the grave that is loaded now.
+     */
+    @Test
+    void aHandOverEndingOnAnotherThreadWaitsForTheSwap() throws Exception {
+        this.startDiamondHandOver();
+        final Map<?, ?> handOvers = field(this.service(), "handOvers", Map.class);
+        final Object handOver = handOvers.values().iterator().next();
+        handOvers.clear(); // claimed, as the player-left path does
+        this.startReconnectingReload();
+        final boolean[] ranDuringTheSwap = new boolean[1];
+        final boolean[] ran = new boolean[1];
+        final Runnable end = () -> {
+            ran[0] = true;
+            try {
+                final Method items = handOver.getClass().getDeclaredMethod("items");
+                items.setAccessible(true);
+                final Method xp = handOver.getClass().getDeclaredMethod("xp");
+                xp.setAccessible(true);
+                call(this.service(), "endHandOver", new Class<?>[]{handOver.getClass(), List.class, int.class, int.class},
+                    handOver, items.invoke(handOver), xp.invoke(handOver), 0);
+            } catch (final ReflectiveOperationException e) {
+                throw new IllegalStateException(e);
+            }
+        };
+        final boolean[] hooked = new boolean[1];
+        this.plugin.onHideAll = () -> {
+            if (!hooked[0]) {
+                hooked[0] = true;
+                try {
+                    elsewhere(() -> call(this.service(), "outsideSwap", new Class<?>[]{Grave.class, Runnable.class}, this.grave, end));
+                } catch (final Exception e) {
+                    throw new IllegalStateException(e);
+                }
+                ranDuringTheSwap[0] = ran[0];
+            }
+        };
+        awaitGravesLoaded(this.server, this.storage());
+        assertTrue(hooked[0], "precondition: the hook ran");
+        assertFalse(ranDuringTheSwap[0], "not while the graves were swapped in");
+        this.ticks(SECOND);
+        assertTrue(ran[0], "afterwards");
+        final Grave loaded = this.service().registry().byId(this.grave.id());
+        assertEquals(3, count(loaded.items(), Material.DIAMOND), "back in the grave that is loaded now");
+        this.ticks(SECOND);
+        assertEquals(3, count(this.storedNow(), Material.DIAMOND), "and stored");
+    }
+
+    /** F5 (audit p5): a restore from the history whose items arrive while the storage is locked must still be logged. */
+    @Test
+    void aRestoreFromTheHistoryArrivingWhileLocked() throws Exception {
+        this.service().quickLoot(this.owner, this.grave);
+        this.ticks(3);
+        final GraveRecord record = this.storedNow();
+        assertEquals("looted", record.state());
+        this.owner.getInventory().clear();
+        elsewhere(() -> this.service().restoreFinished(this.staff, record, this.owner));
+        this.storage().lock("test: reconnecting");
+        this.ticks(3);
+        assertEquals(3, count(this.owner, Material.DIAMOND), "precondition: given");
+        this.stop();
+        assertTrue(this.actionLog().contains("GRAVE_RESTORED"), "items were given, but no log line says so");
+    }
+
+    /** F5: the items of a restore from the history arrive during a migration: nothing is written into the frozen storage, later it is. */
+    @Test
+    void aRestoreFromTheHistoryArrivingDuringAFreeze() throws Exception {
+        this.service().quickLoot(this.owner, this.grave);
+        this.ticks(3);
+        final GraveRecord record = this.storedNow();
+        this.owner.getInventory().clear();
+        elsewhere(() -> this.service().restoreFinished(this.staff, record, this.owner));
+        assertTrue(this.storage().freeze());
+        this.ticks(3);
+        assertEquals(3, count(this.owner, Material.DIAMOND), "precondition: given");
+        assertEquals("looted", this.storedNow().state(), "nothing written into the frozen storage");
+        this.storage().unfreeze();
+        this.ticks(SECOND);
+        assertEquals("restored", this.storedNow().state(), "written once writes are allowed again");
+    }
+
+    /** F6: a loot that arrives while writes are frozen adds nothing to the loot log in the storage being copied. */
+    @Test
+    void aLootArrivingDuringAFreezeWritesNoLootEntry() throws Exception {
+        this.takeDiamondsFromAfar();
+        final long before = this.storage().loots().count().join();
+        assertTrue(this.storage().freeze());
+        this.ticks(3);
+        assertEquals(3, count(this.staff, Material.DIAMOND), "precondition: arrived");
+        assertEquals(before, this.storage().loots().count().join(), "nothing written while frozen");
+        this.storage().unfreeze();
+    }
+
+    /** Item data that can't be read is logged as unreadable, not as nothing. */
+    @Test
+    void unreadableItemsAreLoggedAsUnreadable() throws Exception {
+        this.grave.unreadableContents(new byte[]{1, 2, 3});
+        assertTrue(this.storage().freeze());
+        this.service().save(this.grave);
+        this.stop();
+        assertTrue(lineWith(this.actionLog(), "GRAVE_NOT_SAVED").contains("items=unreadable"));
     }
 }

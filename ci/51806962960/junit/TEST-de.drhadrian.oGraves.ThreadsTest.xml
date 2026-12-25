@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.ThreadsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:28:10.693Z" hostname="runnervmee2he" time="0.239">
+  <properties/>
+  <testcase name="anEntityTaskRunsAtOnceOnTheThreadThatOwnsTheEntity()" classname="de.drhadrian.oGraves.ThreadsTest" time="0.186"/>
+  <testcase name="aBlockTaskRunsAtOnceOnTheThreadThatOwnsTheBlock()" classname="de.drhadrian.oGraves.ThreadsTest" time="0.012"/>
+  <testcase name="aBlockTaskFromAnotherThreadWaitsForThatRegionsTick()" classname="de.drhadrian.oGraves.ThreadsTest" time="0.038"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

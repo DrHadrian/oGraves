@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.UnsavedGravesTest" tests="22" skipped="0" failures="13" errors="0" timestamp="2026-12-25T15:28:18.479Z" hostname="runnervmee2he" time="1.618">
+  <properties/>
+  <testcase name="aRestoreFromTheHistoryArrivingWhileLocked()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.045">
+    <failure message="java.lang.IllegalStateException: Storage is locked: test: reconnecting" type="java.lang.IllegalStateException">java.lang.IllegalStateException: Storage is locked: test: reconnecting
+	at de.drhadrian.oGraves.storage.StorageManager.backend(StorageManager.java:315)
+	at de.drhadrian.oGraves.storage.StorageManager.loots(StorageManager.java:340)
+	at de.drhadrian.oGraves.grave.GraveService.giveFinished(GraveService.java:1219)
+	at de.drhadrian.oGraves.grave.GraveService.lambda$restoreFinished$1(GraveService.java:1190)
+	at de.drhadrian.oGraves.Threads.lambda$laterOnPlayer$0(Threads.java:126)
+	at org.mockbukkit.mockbukkit.scheduler.paper.PaperScheduledTask.run(PaperScheduledTask.java:44)
+	at org.mockbukkit.mockbukkit.scheduler.paper.FoliaEntityScheduler.lambda$run$0(FoliaEntityScheduler.java:73)
+	at org.mockbukkit.mockbukkit.scheduler.ScheduledTask.run(ScheduledTask.java:177)
+	at org.mockbukkit.mockbukkit.scheduler.BukkitSchedulerMock.lambda$wrapTask$0(BukkitSchedulerMock.java:76)
+	at org.mockbukkit.mockbukkit.scheduler.BukkitSchedulerMock.processTasks(BukkitSchedulerMock.java:216)
+	at org.mockbukkit.mockbukkit.scheduler.BukkitSchedulerMock.performOneTick(BukkitSchedulerMock.java:257)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.ticks(UnsavedGravesTest.java:119)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.aRestoreFromTheHistoryArrivingWhileLocked(UnsavedGravesTest.java:698)
+</failure>
+  </testcase>
+  <testcase name="unreadableItemsAreLoggedAsUnreadable()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.059">
+    <failure message="org.opentest4j.AssertionFailedError: expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:190)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.unreadableItemsAreLoggedAsUnreadable(UnsavedGravesTest.java:740)
+</failure>
+  </testcase>
+  <testcase name="aLootArrivingDuringAFreezeWritesNoLootEntry()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.154">
+    <failure message="org.opentest4j.AssertionFailedError: nothing written while frozen ==&gt; expected: &lt;0&gt; but was: &lt;1&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: nothing written while frozen ==&gt; expected: &lt;0&gt; but was: &lt;1&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:713)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.aLootArrivingDuringAFreezeWritesNoLootEntry(UnsavedGravesTest.java:729)
+</failure>
+  </testcase>
+  <testcase name="itemsComeBackWhileTheReloadSwapsTheGravesIn()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.071">
+    <failure message="org.opentest4j.AssertionFailedError: the diamonds are in the loaded grave ==&gt; expected: &lt;3&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: the diamonds are in the loaded grave ==&gt; expected: &lt;3&gt; but was: &lt;0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:601)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.itemsComeBackWhileTheReloadSwapsTheGravesIn(UnsavedGravesTest.java:633)
+</failure>
+  </testcase>
+  <testcase name="aHandOverEndingOnAnotherThreadWaitsForTheSwap()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.061">
+    <failure message="org.opentest4j.AssertionFailedError: afterwards ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: afterwards ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.aHandOverEndingOnAnotherThreadWaitsForTheSwap(UnsavedGravesTest.java:681)
+</failure>
+  </testcase>
+  <testcase name="aRealMigrationIntoTheActiveStorageWithARefusedSave()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.1"/>
+  <testcase name="theServerStopsWhileSwitchNowReads()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.085">
+    <failure message="org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.assertNotLostSilently(UnsavedGravesTest.java:451)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.theServerStopsWhileSwitchNowReads(UnsavedGravesTest.java:516)
+</failure>
+  </testcase>
+  <testcase name="aPlayerLeavesDuringTheFreezeThenANormalRestart()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.04"/>
+  <testcase name="theServerStopsDuringAMigration()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.042"/>
+  <testcase name="theInventoryIsFullDuringTheFreezeThenAReload()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.05"/>
+  <testcase name="anotherSaveBeforeThePassThenSwitchNow()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.144">
+    <failure message="org.opentest4j.AssertionFailedError: in the storage used now ==&gt; expected: &lt;3&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: in the storage used now ==&gt; expected: &lt;3&gt; but was: &lt;0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:601)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.anotherSaveBeforeThePassThenSwitchNow(UnsavedGravesTest.java:542)
+</failure>
+  </testcase>
+  <testcase name="theServerStopsRightAfterSwitchNow()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.057">
+    <failure message="org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.assertNotLostSilently(UnsavedGravesTest.java:451)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.theServerStopsRightAfterSwitchNow(UnsavedGravesTest.java:504)
+</failure>
+  </testcase>
+  <testcase name="storageTypeChangedByHandThenARestart()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.081">
+    <failure message="org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.assertNotLostSilently(UnsavedGravesTest.java:451)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.storageTypeChangedByHandThenARestart(UnsavedGravesTest.java:527)
+</failure>
+  </testcase>
+  <testcase name="replacedDataSurvivesAFailedReconnect()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.065">
+    <failure message="org.opentest4j.AssertionFailedError: the data the migration put there is still there ==&gt; expected: &lt;1&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: the data the migration put there is still there ==&gt; expected: &lt;1&gt; but was: &lt;0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:601)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.replacedDataSurvivesAFailedReconnect(UnsavedGravesTest.java:574)
+</failure>
+  </testcase>
+  <testcase name="historyOffEmptiedRightAfterTheMigrationThenSwitchNow()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.117">
+    <failure message="org.opentest4j.AssertionFailedError: the emptied grave doesn't come back with the bread ==&gt; expected: &lt;null&gt; but was: &lt;Grave[5076d51c-cf45-490f-b11e-1caed6e29331 of Owner at world 0, 5, 0, active]&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: the emptied grave doesn't come back with the bread ==&gt; expected: &lt;null&gt; but was: &lt;Grave[5076d51c-cf45-490f-b11e-1caed6e29331 of Owner at world 0, 5, 0, active]&gt;
+	at org.junit.jupiter.api.Assertions.assertNull(Assertions.java:317)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.historyOffEmptiedRightAfterTheMigrationThenSwitchNow(UnsavedGravesTest.java:563)
+</failure>
+  </testcase>
+  <testcase name="aMigrationToAnotherStorageThenSwitchNow()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.088"/>
+  <testcase name="itemsTakenAfterTheFreezeAreNotWrittenBack()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.033"/>
+  <testcase name="theServerStopsDuringAReload()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.042"/>
+  <testcase name="theServerStopsWhileAReloadReconnects()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.055"/>
+  <testcase name="replacedDataSurvivesAStopDuringTheReloadAfterAFailedReconnect()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.119">
+    <failure message="org.opentest4j.AssertionFailedError: the data the migration put there is still there ==&gt; expected: &lt;1&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: the data the migration put there is still there ==&gt; expected: &lt;1&gt; but was: &lt;0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:601)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.replacedDataSurvivesAStopDuringTheReloadAfterAFailedReconnect(UnsavedGravesTest.java:587)
+</failure>
+  </testcase>
+  <testcase name="aGraveRestoredDuringAReloadDoesntComeBack()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.06"/>
+  <testcase name="aRestoreFromTheHistoryArrivingDuringAFreeze()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.036">
+    <failure message="org.opentest4j.AssertionFailedError: nothing written into the frozen storage ==&gt; expected: &lt;looted&gt; but was: &lt;restored&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: nothing written into the frozen storage ==&gt; expected: &lt;looted&gt; but was: &lt;restored&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1210)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.aRestoreFromTheHistoryArrivingDuringAFreeze(UnsavedGravesTest.java:715)
+</failure>
+  </testcase>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

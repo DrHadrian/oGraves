@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.GraveHistoryTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-12-25T21:44:25.225Z" hostname="runnervmee2he" time="0.598">
+  <properties/>
+  <testcase name="theConsoleIsRecordedAsOGraves()" classname="de.drhadrian.oGraves.grave.GraveHistoryTest" time="0.031"/>
+  <testcase name="finishedGravesAreNotLoadedOnStartOrAfterAReload()" classname="de.drhadrian.oGraves.grave.GraveHistoryTest" time="0.061"/>
+  <testcase name="restoringAFinishedGraveGivesItsSnapshotAgain()" classname="de.drhadrian.oGraves.grave.GraveHistoryTest" time="0.064"/>
+  <testcase name="aRemovedGraveKeepsWhatWasDestroyed()" classname="de.drhadrian.oGraves.grave.GraveHistoryTest" time="0.028"/>
+  <testcase name="twoStaffConfirmingTheSameGraveOnlyGiveItOnce()" classname="de.drhadrian.oGraves.grave.GraveHistoryTest" time="0.031"/>
+  <testcase name="keepDaysDeletesOldHistoryButNeverOpenOrExpiredGraves()" classname="de.drhadrian.oGraves.grave.GraveHistoryTest" time="0.05"/>
+  <testcase name="withTheHistoryOffFinishedGravesAreDeletedAndNoLootIsKept()" classname="de.drhadrian.oGraves.grave.GraveHistoryTest" time="0.052"/>
+  <testcase name="theSnapshotIsWhatItHeldAtDeathEvenAfterPartialLooting()" classname="de.drhadrian.oGraves.grave.GraveHistoryTest" time="0.052"/>
+  <testcase name="restoringFinishedGravesNeedsThePermissionAndAFinishedGrave()" classname="de.drhadrian.oGraves.grave.GraveHistoryTest" time="0.226"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

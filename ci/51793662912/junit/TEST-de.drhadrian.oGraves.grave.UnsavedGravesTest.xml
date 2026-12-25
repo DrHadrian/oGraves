@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.UnsavedGravesTest" tests="8" skipped="0" failures="2" errors="0" timestamp="2026-12-25T13:40:04.106Z" hostname="runnervmee2he" time="0.404">
+  <properties/>
+  <testcase name="aPlayerLeavesDuringTheFreezeThenANormalRestart()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.046">
+    <failure message="org.opentest4j.AssertionFailedError: expected: &lt;3&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;3&gt; but was: &lt;0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:569)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.aPlayerLeavesDuringTheFreezeThenANormalRestart(UnsavedGravesTest.java:329)
+</failure>
+  </testcase>
+  <testcase name="theServerStopsDuringAMigration()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.061"/>
+  <testcase name="theInventoryIsFullDuringTheFreezeThenAReload()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.047"/>
+  <testcase name="aMigrationToAnotherStorageThenSwitchNow()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.077"/>
+  <testcase name="itemsTakenAfterTheFreezeAreNotWrittenBack()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.032">
+    <failure message="org.opentest4j.AssertionFailedError: expected: &lt;3&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: expected: &lt;3&gt; but was: &lt;0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:569)
+	at de.drhadrian.oGraves.grave.UnsavedGravesTest.itemsTakenAfterTheFreezeAreNotWrittenBack(UnsavedGravesTest.java:415)
+</failure>
+  </testcase>
+  <testcase name="theServerStopsDuringAReload()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.053"/>
+  <testcase name="theServerStopsWhileAReloadReconnects()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.033"/>
+  <testcase name="aGraveRestoredDuringAReloadDoesntComeBack()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.049"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

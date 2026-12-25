@@ -1,13 +1,24 @@
 Starting a Gradle Daemon (subsequent builds will be faster)
 Calculating task graph as no cached configuration is available for tasks: build
 > Task :processResources
-> Task :processTestResources NO-SOURCE
+> Task :processTestResources
 > Task :compileJava
 > Task :classes
 > Task :jar
 > Task :assemble
 > Task :compileTestJava
 > Task :testClasses
+
+> Task :test
+
+FoliaReadinessTest > theSourcesAreThere() PASSED
+
+FoliaReadinessTest > playerActionsRunOnThePlayersThread() PASSED
+
+FoliaReadinessTest > theClassicSchedulerIsNeverUsed() PASSED
+
+FoliaReadinessTest > teleportsAreAsync() PASSED
+
 WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
 WARNING: sun.misc.Unsafe::objectFieldOffset has been called by net.bytebuddy.dynamic.loading.ClassInjector$UsingUnsafe$Dispatcher$CreationAction (file:/home/runner/.gradle/caches/modules-2/files-2.1/net.bytebuddy/byte-buddy/1.18.11/8fcc3779ff85fae5164cd1b977798ca1af388e06/byte-buddy-1.18.11.jar)
 WARNING: Please consider reporting this to the maintainers of class net.bytebuddy.dynamic.loading.ClassInjector$UsingUnsafe$Dispatcher$CreationAction
@@ -15,16 +26,25 @@ WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
 
 > Task :test
 
+PluginShutdownTest > aNormalDisableClosesEverything() PASSED
+
+PluginShutdownTest > aFailingStepStillClosesTheStorage() PASSED
+
+ThreadsTest > anEntityTaskRunsAtOnceOnTheThreadThatOwnsTheEntity() PASSED
+
+ThreadsTest > aBlockTaskRunsAtOnceOnTheThreadThatOwnsTheBlock() PASSED
+
+ThreadsTest > aBlockTaskFromAnotherThreadWaitsForThatRegionsTick() PASSED
+
 CommandTreeTest > consoleGetsTheStatusAsPlainEnglishLines() PASSED
 
 CommandTreeTest > rootIsHiddenWithoutAnyPermission() PASSED
 
 CommandTreeTest > helpListsOnlyAllowedCommands() PASSED
 
-CommandTreeTest > infoAndVersionReadThePluginMetadata() FAILED
-    org.opentest4j.AssertionFailedError: [Graves » Graves: when you die, your items and experience go into a tombstone where you fell.,   • Right-click it to get everything back, sneak + right-click to pick single items. Share it with /grave trust., Graves » Something went wrong. Please tell an admin.] ==> expected: <true> but was: <false>
-        at app//org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
-        at app//de.drhadrian.oGraves.command.CommandTreeTest.infoAndVersionReadThePluginMetadata(CommandTreeTest.java:321)
+CommandTreeTest > infoAndVersionReadThePluginMetadata() PASSED
+
+CommandTreeTest > historyListsOpenAndFinishedGravesNewestFirstWithARestoreButton() PASSED
 
 CommandTreeTest > lootLogShowsWhoTookWhat() PASSED
 
@@ -34,11 +54,17 @@ CommandTreeTest > consoleConfirmsDestructiveCommandsByRepeatingThem() PASSED
 
 CommandTreeTest > consoleMayUseEverythingExceptPlayerOnlyNodes() PASSED
 
+CommandTreeTest > anUnknownFullIdIsReportedWhenTheCommandRuns() PASSED
+
+CommandTreeTest > restoringAFinishedGraveFromTheConsoleNeedsConfirmAndGivesTheSnapshot() PASSED
+
 CommandTreeTest > expiredListAndExtend() PASSED
 
 CommandTreeTest > ownerNamesIncludeOfflineGraveOwners() PASSED
 
 CommandTreeTest > playersOnlySeeTheSubcommandsTheyMayUse() PASSED
+
+CommandTreeTest > historyIsOnlyThereWithItsPermission() PASSED
 
 CommandTreeTest > trustingSomeoneElsesGraveIsRefused() PASSED
 
@@ -70,6 +96,8 @@ DescriptorTest > everyConstantIsDeclaredAndEveryDeclaredNodeIsAConstantOrWildcar
 
 DescriptorTest > everythingDefaultsToFalseAndHasADescription() PASSED
 
+DescriptorTest > declaresFoliaSupport() PASSED
+
 DescriptorTest > allListsEveryConcreteNodeAndFollowsTheScheme() PASSED
 
 SafeCommandTest > syntaxErrorsAreNotSwallowed() PASSED
@@ -78,9 +106,19 @@ SafeCommandTest > normalResultsPassThrough() PASSED
 
 SafeCommandTest > runtimeExceptionsAreHandledAndReturnZero() PASSED
 
+StorageCommandsTest > copiesToAnEmptyTargetWithoutAskingThenSwitches() PASSED
+
+StorageCommandsTest > targetWithDataNeedsConfirmation() PASSED
+
+StorageCommandsTest > sameTypeIsRefused() PASSED
+
+StorageCommandsTest > unconfiguredMysqlIsRefused() PASSED
+
+StorageCommandsTest > migratingIntoTheActiveBackendReloadsIt() PASSED
+
 ConfigDefaultsTest > bundledConfigLoadsWithoutWarnings() PASSED
 
-ConfigDefaultsTest > baseBlocksAreAWallPostAndATopSlab() PASSED
+ConfigDefaultsTest > baseBlocksAreABarrierAWallPostAndATopSlab() PASSED
 
 ConfigDefaultsTest > bundledConfigIsAtTheCurrentVersion() PASSED
 
@@ -90,11 +128,15 @@ ConfigDefaultsTest > defaultsAreTheDocumentedOnes() PASSED
 
 ConfigDefaultsTest > freshCopyNeedsNoUpdate(Path) PASSED
 
+ConfigFileTest > version1MovesTheCoreProtectSwitchIntoLogging() PASSED
+
 ConfigFileTest > newerFileIsReadButReported() PASSED
 
 ConfigFileTest > missingFileIsCreatedFromTheBundledOne() PASSED
 
 ConfigFileTest > unreadableFileIsNeverOverwritten() PASSED
+
+ConfigFileTest > version1WithoutTheCoreProtectSwitchGetsTheDefaults() PASSED
 
 ConfigFileTest > setKeepsComments() PASSED
 
@@ -116,11 +158,49 @@ PluginConfigTest > otherWallsAndSlabsAreAccepted() PASSED
 
 PluginConfigTest > theWarningMustComeBeforeExpiry() PASSED
 
+DisplayTextTest > argumentsAreVirtualComponentsWithAnEmptyFallback() PASSED
+
+DisplayTextTest > anEmptyTextGoesFirstSoTheServerAlwaysSendsTheNewOne() PASSED
+
+HeadstoneModelTest > theFrontIsFlatWhereTheEngravingGoes() PASSED
+
+HeadstoneModelTest > shortNamesAreEngravedLongOnesGetRip() PASSED
+
+HeadstoneModelTest > textShrinksToFitButNeverGrowsPastTheMaximum() PASSED
+
+HeadstoneModelTest > theModelStaysInsideItsBlock() PASSED
+
+HeadstoneModelTest > everyPartIsARealBlock() PASSED
+
+HeadstoneModelTest > theEngravingIsOnTheSideTheFaceLooksAt() PASSED
+
+HeadstoneModelTest > theHeadRestsOnTheStone() PASSED
+
+GraveHistoryTest > theConsoleIsRecordedAsOGraves() PASSED
+
+GraveHistoryTest > finishedGravesAreNotLoadedOnStartOrAfterAReload() PASSED
+
+GraveHistoryTest > restoringAFinishedGraveGivesItsSnapshotAgain() PASSED
+
+GraveHistoryTest > aRemovedGraveKeepsWhatWasDestroyed() PASSED
+
+GraveHistoryTest > twoStaffConfirmingTheSameGraveOnlyGiveItOnce() PASSED
+
+GraveHistoryTest > keepDaysDeletesOldHistoryButNeverOpenOrExpiredGraves() PASSED
+
+GraveHistoryTest > withTheHistoryOffFinishedGravesAreDeletedAndNoLootIsKept() PASSED
+
+GraveHistoryTest > theSnapshotIsWhatItHeldAtDeathEvenAfterPartialLooting() PASSED
+
+GraveHistoryTest > restoringFinishedGravesNeedsThePermissionAndAFinishedGrave() PASSED
+
 GraveLifecycleTest > strangersCantLootTrustedPlayersCanAndTheOwnerIsTold() PASSED
 
 GraveLifecycleTest > ownersAreWarnedOnceShortlyBeforeExpiry() PASSED
 
 GraveLifecycleTest > solidBlocksAreReplacedAndPutBackAfterwards() PASSED
+
+GraveLifecycleTest > theStyleIsKeptPerGrave() PASSED
 
 GraveLifecycleTest > expiredGravesLoseTheTombstoneKeepTheItemsAndTellTheOfflineOwner() PASSED
 
@@ -172,7 +252,31 @@ GraveModelTest > unreadableContentsAreKeptUnchanged() PASSED
 
 GraveModelTest > headFacesWhereThePlayerLooked() PASSED
 
+GraveModelTest > theHeadstoneTurnsWithTheHead() PASSED
+
 GraveModelTest > slotsOutsideThePlayerInventoryBecomeNoSlot() PASSED
+
+GraveThreadsTest > whileItemsAreOnTheirWayTheGraveCantExpireOrBeRemoved() PASSED
+
+GraveThreadsTest > theTickHandsEveryGraveToItsThread() PASSED
+
+GraveThreadsTest > aLootOnAThreadThatDoesntOwnTheGraveIsRefused() PASSED
+
+GraveThreadsTest > aRestoreToAPlayerWhoLeftKeepsTheItemsInTheGrave() PASSED
+
+GraveThreadsTest > trustFromAnotherThreadIsAppliedOnTheGravesNextTick() PASSED
+
+GraveThreadsTest > aTakeFromAMenuInAnotherRegionArrivesInTwoSteps() PASSED
+
+GraveThreadsTest > aGraveInAnUnloadedChunkBelongsToTheGlobalThread() PASSED
+
+GraveThreadsTest > aRestoreFromAnotherThreadIsDoneOnTheGravesThread() PASSED
+
+GraveThreadsTest > onDisableItemsOnTheirWayGoBackIntoTheirGraveAndAreSaved() PASSED
+
+GraveThreadsTest > aTakeForAViewerWhoLeftPutsTheStackBack() PASSED
+
+GraveThreadsTest > aDeathWhereThisThreadOwnsNoBlockGetsNoGraveAndKeepsItsDrops() PASSED
 
 LootPlannerTest > fullInventoryTakesNothing() PASSED
 
@@ -200,6 +304,28 @@ PlacementFinderTest > nullWhenNothingFitsWithinTheRadius() PASSED
 
 PlacementFinderTest > movesWhenOnlyTheHeadPositionIsBlocked() PASSED
 
+UnsavedGravesTest > aPlayerLeavesDuringTheFreezeThenANormalRestart() FAILED
+    org.opentest4j.AssertionFailedError: expected: <3> but was: <0>
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:569)
+        at app//de.drhadrian.oGraves.grave.UnsavedGravesTest.aPlayerLeavesDuringTheFreezeThenANormalRestart(UnsavedGravesTest.java:329)
+
+UnsavedGravesTest > theServerStopsDuringAMigration() PASSED
+
+UnsavedGravesTest > theInventoryIsFullDuringTheFreezeThenAReload() PASSED
+
+UnsavedGravesTest > aMigrationToAnotherStorageThenSwitchNow() PASSED
+
+UnsavedGravesTest > itemsTakenAfterTheFreezeAreNotWrittenBack() FAILED
+    org.opentest4j.AssertionFailedError: expected: <3> but was: <0>
+        at app//org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:569)
+        at app//de.drhadrian.oGraves.grave.UnsavedGravesTest.itemsTakenAfterTheFreezeAreNotWrittenBack(UnsavedGravesTest.java:415)
+
+UnsavedGravesTest > theServerStopsDuringAReload() PASSED
+
+UnsavedGravesTest > theServerStopsWhileAReloadReconnects() PASSED
+
+UnsavedGravesTest > aGraveRestoredDuringAReloadDoesntComeBack() PASSED
+
 HealthCheckRunnerTest > fastRunSkipsSlowChecksAndKeepsTheOrder() PASSED
 
 HealthCheckRunnerTest > blockingChecksRunOnTheAsyncExecutor() PASSED
@@ -209,6 +335,100 @@ HealthCheckRunnerTest > exceptionsAndMissingResultsCountAsFailures() PASSED
 HealthCheckRunnerTest > consoleSummary() PASSED
 
 HealthCheckRunnerTest > resultFactories() PASSED
+
+HealthChecksTest > integrityReportsAChangedTombstone() PASSED
+
+HealthChecksTest > gravesCountsActiveAndExpired() PASSED
+
+HealthChecksTest > anUnusableCoreProtectIsAWarning() PASSED
+
+HealthChecksTest > checksNeverChangeAnything() PASSED
+
+HealthChecksTest > loggingWithoutCoreProtectIsFine() PASSED
+
+HealthChecksTest > loggingShowsWhatIsTurnedOff() PASSED
+
+HealthChecksTest > gravesFailWhileTheStorageIsLocked() PASSED
+
+ProtectionTest > stillProtectedWhileTheStorageIsLocked() PASSED
+
+ProtectionTest > playersCantBreakEitherBlock() PASSED
+
+ProtectionTest > pistonsCantPushOrPullTheTombstone() PASSED
+
+ProtectionTest > liquidsAndFireCantTouchIt() PASSED
+
+ActionLogTest > playerTextIsCutTo100Characters() PASSED
+
+ActionLogTest > linesGoToTheFileOfTheirDayInOrder() PASSED
+
+ActionLogTest > oldDailyFilesAreDeletedAndNothingElse() PASSED
+
+ActionLogTest > valuesWithSpacesQuotesOrEqualsAreQuotedAndEscaped() PASSED
+
+ActionLogTest > aPlayerActorComesWithTheirUuidAndAMissingWorldWithItsId() PASSED
+
+ActionLogTest > itemsAreAddedUpPerItemInPlainEnglish() PASSED
+
+ActionLogTest > turnedOffNothingIsWritten() PASSED
+
+ActionLogTest > aLineHasTimePluginActionActorPlaceAndFields() PASSED
+
+BlockLogTest > staffRemovingIsLoggedAsTheStaffMemberAndTheConsoleAsOGraves() PASSED
+
+BlockLogTest > aRefusedLootLogsNothing() PASSED
+
+BlockLogTest > aTombstoneIsLoggedAsPlacedByThePlayerWhoDied() PASSED
+
+BlockLogTest > aFriendLootingIsLoggedAsTheFriend() PASSED
+
+BlockLogTest > onlyCoreProtectLogUsesCoreProtectsClasses() PASSED
+
+BlockLogTest > anExpiredGraveIsTakenAwayByOGraves() PASSED
+
+BlockLogTest > replacedBlocksAreLoggedAsRemovedFirst() PASSED
+
+BlockLogTest > lootingIsAClickByTheLooterAndEmptyingRemovesTheTombstoneAsThem() PASSED
+
+BlockLogTest > turnedOffInTheConfigCoreProtectIsNotUsed() PASSED
+
+BlockLogTest > withoutCoreProtectNothingIsLoggedAndGravesWorkAsBefore() PASSED
+
+GraveActionLogTest > thePluginWritesItsOwnDailyFile() PASSED
+
+GraveActionLogTest > expiryIsLoggedAsOGravesWithWhatIsKeptForTheStaff() PASSED
+
+GraveActionLogTest > refusedActionsWriteNothing() PASSED
+
+GraveActionLogTest > turnedOffNothingIsWrittenAndTheActionsStillWork() PASSED
+
+GraveActionLogTest > aDeathWithoutRoomIsLoggedWithTheDroppedItems() PASSED
+
+GraveActionLogTest > removingAndRestoringNameTheStaffAndTheReceiver() PASSED
+
+GraveActionLogTest > creatingAndLootingAGrave() PASSED
+
+SqlSchemaTest > schema1IsUpgradedAfterABackup(Variant) > [1] SQLITE PASSED
+
+SqlSchemaTest > schema1IsUpgradedAfterABackup(Variant) > [2] MARIADB PASSED
+
+SqlSchemaTest > schema1IsUpgradedAfterABackup(Variant) > [3] MYSQL PASSED
+
+SqlSchemaTest > newStorageGetsTheVersionStampAndPrefixedTables(Variant) > [1] SQLITE PASSED
+
+SqlSchemaTest > newStorageGetsTheVersionStampAndPrefixedTables(Variant) > [2] MARIADB PASSED
+
+SqlSchemaTest > newStorageGetsTheVersionStampAndPrefixedTables(Variant) > [3] MYSQL PASSED
+
+SqlSchemaTest > twoPrefixesShareOneDatabaseWithoutSeeingEachOther(Variant) > [1] MARIADB PASSED
+
+SqlSchemaTest > twoPrefixesShareOneDatabaseWithoutSeeingEachOther(Variant) > [2] MYSQL PASSED
+
+SqlSchemaTest > aNewerSchemaIsRefusedAndLeftAlone(Variant) > [1] SQLITE PASSED
+
+SqlSchemaTest > aNewerSchemaIsRefusedAndLeftAlone(Variant) > [2] MARIADB PASSED
+
+SqlSchemaTest > aNewerSchemaIsRefusedAndLeftAlone(Variant) > [3] MYSQL PASSED
 
 StorageContractTest > notificationsAreDeliveredOnceInOrder(Variant) > [1] YAML PASSED
 
@@ -234,6 +454,14 @@ StorageContractTest > savedGravesLoadUnchanged(Variant) > [3] MARIADB PASSED
 
 StorageContractTest > savedGravesLoadUnchanged(Variant) > [4] MYSQL PASSED
 
+StorageContractTest > theSnapshotAndWhoFinishedItSurviveARestart(Variant) > [1] YAML PASSED
+
+StorageContractTest > theSnapshotAndWhoFinishedItSurviveARestart(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > theSnapshotAndWhoFinishedItSurviveARestart(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > theSnapshotAndWhoFinishedItSurviveARestart(Variant) > [4] MYSQL PASSED
+
 StorageContractTest > savingAgainReplacesAndDeleteRemoves(Variant) > [1] YAML PASSED
 
 StorageContractTest > savingAgainReplacesAndDeleteRemoves(Variant) > [2] SQLITE PASSED
@@ -250,6 +478,14 @@ StorageContractTest > lootLogFindsOwnerAndLooterNewestFirstAndPages(Variant) > [
 
 StorageContractTest > lootLogFindsOwnerAndLooterNewestFirstAndPages(Variant) > [4] MYSQL PASSED
 
+StorageContractTest > oldLootEntriesAreDeleted(Variant) > [1] YAML PASSED
+
+StorageContractTest > oldLootEntriesAreDeleted(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > oldLootEntriesAreDeleted(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > oldLootEntriesAreDeleted(Variant) > [4] MYSQL PASSED
+
 StorageContractTest > readOnlyBackendNeverWrites(Variant) > [1] YAML PASSED
 
 StorageContractTest > readOnlyBackendNeverWrites(Variant) > [2] SQLITE PASSED
@@ -265,6 +501,14 @@ StorageContractTest > emptyStorageCountsZeroAndPings(Variant) > [2] SQLITE PASSE
 StorageContractTest > emptyStorageCountsZeroAndPings(Variant) > [3] MARIADB PASSED
 
 StorageContractTest > emptyStorageCountsZeroAndPings(Variant) > [4] MYSQL PASSED
+
+StorageContractTest > finishedGravesAreHistoryReadOnDemand(Variant) > [1] YAML PASSED
+
+StorageContractTest > finishedGravesAreHistoryReadOnDemand(Variant) > [2] SQLITE PASSED
+
+StorageContractTest > finishedGravesAreHistoryReadOnDemand(Variant) > [3] MARIADB PASSED
+
+StorageContractTest > finishedGravesAreHistoryReadOnDemand(Variant) > [4] MYSQL PASSED
 
 StorageMigratorTest > replacesExistingTargetData(StorageType, StorageType, Variant) > YAML -> SQLITE (SQLITE) PASSED
 
@@ -314,6 +558,40 @@ StorageMigratorTest > cancellingAYamlTargetRestoresItsFiles() PASSED
 
 StorageMigratorTest > largeDataIsCopiedInBatches() PASSED
 
+StorageReopenTest > aLockedStorageConnectsInTheBackground() PASSED
+
+StorageReopenTest > aForcedReopenClosesTheOldOneFirstAndIsLockedMeanwhile() PASSED
+
+StorageReopenTest > theSameTypeWithOtherSettingsIsClosedFirst() PASSED
+
+StorageReopenTest > closingWhileConnectingCallsTheReopenOff() PASSED
+
+StorageReopenTest > anUnreachableDatabaseLocksAndClosesTheOldOne() PASSED
+
+StorageReopenTest > aReopenWhileDataIsLoadingKeepsTheBackend() PASSED
+
+StorageReopenTest > closingBeforeTheBackgroundRanClosesTheOldBackendItself() PASSED
+
+StorageReopenTest > sameSettingsKeepTheBackendWithoutWaiting() PASSED
+
+StorageReopenTest > aSecondReopenWaitsForTheFirstAndComparesWithWhatItOpened() PASSED
+
+StorageReopenTest > anotherBackendIsOpenedInTheBackgroundWhileTheOldOneKeepsWorking() PASSED
+
+YamlBackendTest > unreadableEntriesAreKeptAndCounted() PASSED
+
+YamlBackendTest > brokenFileStopsOpeningAndIsNeverOverwritten() PASSED
+
+YamlBackendTest > newerFormatIsRefused() PASSED
+
+YamlBackendTest > format1IsUpgradedAfterABackup() PASSED
+
+YamlBackendTest > writesLeaveNoTempFiles() PASSED
+
+YamlBackendTest > createsReadableFilesWithTheFormatVersion() PASSED
+
+YamlBackendTest > lootLogIsSplitByMonth() PASSED
+
 FormatTest > coordinatesAreNotGrouped() PASSED
 
 FormatTest > itemAmounts() PASSED
@@ -360,18 +638,56 @@ LangTest > bundledFilesLoadWithoutProblems() PASSED
 
 LangTest > prefixUsesThePaletteAndTheConfiguredName() PASSED
 
+PaletteColoursTest > paletteIsTheWebsitesDarkMode() PASSED
+
+DialogLifecycleTest > errorsInButtonsAreReportedNotThrown() PASSED
+
+DialogLifecycleTest > answeredDialogsAreNotClosedAgain() PASSED
+
+DialogLifecycleTest > closingTwiceSendsOnlyOneClose() PASSED
+
+DialogLifecycleTest > closedOnReload() PASSED
+
+DialogLifecycleTest > closedOnWorldChange() PASSED
+
+DialogLifecycleTest > closedOnDeath() PASSED
+
+DialogLifecycleTest > closedWhenThePluginStops() PASSED
+
+DialogLifecycleTest > forgottenOnQuitWithoutSendingAnything() PASSED
+
+DialogLifecycleTest > dialogsOlderThanTheirLifetimeAreAssumedClosed() PASSED
+
+GraveMenuTest > clicksInTheOwnInventoryAndOnFillerDoNothing() PASSED
+
+GraveMenuTest > untrustedPlayersAreRefusedEvenWithAStaleMenu() PASSED
+
+GraveMenuTest > pagesAndClose() PASSED
+
+GraveMenuTest > opensWithItemsFillerAndNavigation() PASSED
+
+GraveMenuTest > shiftClicksNumberKeysAndDoubleClicksAreHandledTheSameWay() PASSED
+
+GraveMenuTest > twoViewersCantBothTakeTheLastItem() PASSED
+
+GraveMenuTest > menusCloseOnReloadAndDisable() PASSED
+
+GraveMenuTest > draggingIsCancelled() PASSED
+
+GraveMenuTest > clickingAnItemTakesIt() PASSED
+
 SoundsTest > everyConstantIsListedAndValid() PASSED
 
-172 tests completed, 1 failed
+327 tests completed, 2 failed
 
 > Task :test FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1792788712430.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798205986611.json
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
 Execution failed for task ':test'.
-> There were failing tests. See the report at: file:///home/runner/work/ograves/ograves/build/reports/tests/test/index.html
+> There were failing tests. See the report at: file:///home/runner/work/oGraves/oGraves/build/reports/tests/test/index.html
 
 * Try:
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
@@ -404,9 +720,39 @@ org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':test'.
 	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.execute(DefaultPlanExecutor.java:475)
 	at org.gradle.execution.plan.DefaultPlanExecutor$ExecutorWorker.run(DefaultPlanExecutor.java:392)
+	at org.gradle.execution.plan.DefaultPlanExecutor.process(DefaultPlanExecutor.java:118)
+	at org.gradle.execution.DefaultBuildWorkExecutor.executePlan(DefaultBuildWorkExecutor.java:143)
+	at org.gradle.execution.DefaultBuildWorkExecutor.displayOrExecutePlan(DefaultBuildWorkExecutor.java:128)
+	at org.gradle.execution.DefaultBuildWorkExecutor$1.call(DefaultBuildWorkExecutor.java:79)
+	at org.gradle.execution.DefaultBuildWorkExecutor$1.call(DefaultBuildWorkExecutor.java:75)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.execution.DefaultBuildWorkExecutor.execute(DefaultBuildWorkExecutor.java:75)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$executeTasks$0(DefaultBuildLifecycleController.java:323)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:324)
+	at org.gradle.internal.model.StateTransitionController.lambda$tryTransition$0(StateTransitionController.java:235)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:45)
+	at org.gradle.internal.model.StateTransitionController.tryTransition(StateTransitionController.java:235)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.executeTasks(DefaultBuildLifecycleController.java:314)
+	at org.gradle.internal.build.DefaultBuildWorkGraphController$DefaultBuildWorkGraph.runWork(DefaultBuildWorkGraphController.java:207)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.lambda$runAndReleaseLocks$0(DefaultWorkerLeaseService.java:296)
+	at org.gradle.internal.work.ResourceLockStatistics$1.measure(ResourceLockStatistics.java:43)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAndReleaseLocks(DefaultWorkerLeaseService.java:294)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocksAcquired(DefaultWorkerLeaseService.java:290)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:282)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:132)
+	at org.gradle.composite.internal.DefaultBuildController.doRun(DefaultBuildController.java:182)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.lambda$run$0(DefaultBuildController.java:199)
+	at org.gradle.internal.operations.CurrentBuildOperationRef.with(CurrentBuildOperationRef.java:85)
+	at org.gradle.composite.internal.DefaultBuildController$BuildOpRunnable.run(DefaultBuildController.java:199)
 	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:65)
 	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
-Caused by: org.gradle.api.internal.exceptions.MarkedVerificationException: There were failing tests. See the report at: file:///home/runner/work/ograves/ograves/build/reports/tests/test/index.html
+Caused by: org.gradle.api.internal.exceptions.MarkedVerificationException: There were failing tests. See the report at: file:///home/runner/work/oGraves/oGraves/build/reports/tests/test/index.html
 	at org.gradle.api.tasks.testing.AbstractTestTask.executeTests(AbstractTestTask.java:637)
 	at org.gradle.api.tasks.testing.Test.executeTests(Test.java:778)
 	at org.gradle.internal.reflect.JavaMethod.invoke(JavaMethod.java:125)
@@ -514,9 +860,9 @@ Caused by: org.gradle.api.internal.exceptions.MarkedVerificationException: There
 	at org.gradle.internal.execution.steps.IdentifyStep.execute(IdentifyStep.java:38)
 	at org.gradle.internal.execution.impl.DefaultExecutionEngine$1.execute(DefaultExecutionEngine.java:68)
 	at org.gradle.api.internal.tasks.execution.DefaultTaskNodeExecutor.doExecute(DefaultTaskNodeExecutor.java:364)
-	... 25 more
+	... 55 more
 
 
-BUILD FAILED in 43s
-5 actionable tasks: 5 executed
+BUILD FAILED in 31s
+6 actionable tasks: 6 executed
 Configuration cache entry stored.

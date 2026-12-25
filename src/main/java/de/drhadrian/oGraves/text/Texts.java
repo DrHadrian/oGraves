@@ -1,5 +1,6 @@
 package de.drhadrian.oGraves.text;
 
+import de.drhadrian.oGraves.Threads;
 import de.drhadrian.oGraves.grave.BlockPos;
 import de.drhadrian.oGraves.grave.Grave;
 import net.kyori.adventure.sound.Sound;
@@ -26,7 +27,7 @@ public final class Texts {
 
     private final Format format;
     private final ItemNames names;
-    private Locale defaultLocale;
+    private volatile Locale defaultLocale; // changed on reload (global thread), read by every region
 
     public Texts(final Format format, final ItemNames names, final Locale defaultLocale) {
         this.format = format;
@@ -99,9 +100,9 @@ public final class Texts {
 
     /** Sends a message and, to players, the sound that matches it (null for none). */
     public static void send(final CommandSender sender, final Component message, final @Nullable Sound sound) {
-        sender.sendMessage(message);
+        sender.sendMessage(message); // safe from any thread (it only queues a packet), so messages keep their order
         if (sound != null && sender instanceof final Player player) {
-            player.playSound(sound);
+            Threads.forPlayer(player, () -> player.playSound(sound)); // touches the player: on their own thread (Folia)
         }
     }
 

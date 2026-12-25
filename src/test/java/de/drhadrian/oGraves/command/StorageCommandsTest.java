@@ -96,7 +96,7 @@ class StorageCommandsTest extends PluginTestBase {
     void unconfiguredMysqlIsRefused() throws InterruptedException {
         this.plugin.getConfig().set("storage.mysql.host", "");
         this.plugin.saveConfig();
-        this.plugin.reload();
+        this.reloadAndWait();
         this.commands().migrate(this.admin, StorageType.SQLITE, StorageType.MYSQL, false);
         this.waitFor(this.admin::nextComponentMessage, "MySQL/MariaDB is not configured.");
     }
@@ -114,7 +114,7 @@ class StorageCommandsTest extends PluginTestBase {
         // what the "switch now" button does
         this.plugin.getConfig().set("storage.type", "yaml");
         this.plugin.saveConfig();
-        this.plugin.reload();
+        this.reloadAndWait();
         assertEquals(StorageType.YAML, this.service().storage().backend().type());
         assertNotNull(this.service().registry().byId(this.grave.id()), "the grave now comes from YAML");
     }
@@ -145,11 +145,12 @@ class StorageCommandsTest extends PluginTestBase {
         this.waitFor(this.admin::nextComponentMessage, "Copied and verified");
         this.plugin.getConfig().set("storage.type", "yaml");
         this.plugin.saveConfig();
-        this.plugin.reload();
+        this.reloadAndWait();
         this.service().remove(this.console(), this.grave); // YAML (active) is now empty, SQLite still has the grave
 
         this.commands().migrate(this.admin, StorageType.SQLITE, StorageType.YAML, true);
         this.waitFor(this.admin::nextComponentMessage, "Copied and verified 1 records.");
+        awaitGravesLoaded(this.server, this.service().storage());
         assertNotNull(this.service().registry().byId(this.grave.id()), "the active backend was reloaded with the copied data");
     }
 }

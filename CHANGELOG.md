@@ -3,6 +3,22 @@
 All notable changes to oGraves. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - unreleased
+
+Supported: Paper 26.3 and Folia 26.3 (the same jar; not yet tested on a real Folia server), Java 25. Optional: CoreProtect 24.0+ (API 12).
+
+### Added
+- **Folia support** (`folia-supported: true`): a grave belongs to the region that owns its tombstone (the global thread while its chunk isn't loaded) and is only changed there; everything that touches a player runs on that player's thread; files and the network run async. Only the region-aware schedulers are used.
+- Items for a player in another region (a staff restore, `/grave open` from afar) leave the grave first and come back if they can't arrive. New messages: `grave.too-far`, `grave.busy`, `staff.receiver-left`, `history.receiver-left`.
+- Shared `Threads` class, and `Sounds.MILESTONE`, `COMMUNITY_GOAL` and `HOVER` (shared with the other plugins).
+
+### Changed
+- A death only uses blocks of its own region for the grave (always the case on Paper).
+- `/grave tp` to a grave in another region lands on top of the tombstone.
+- `/grave reload` and storage switches read the graves in the background and swap them in on the global thread.
+- `OpenDialogs` and `Diagnostics` updated to the shared Folia versions from oStats.
+- Tests: MockBukkit 4.134.1 (4.118.0 can't load paper-api 26.3 build 273).
+
 ## [1.2.0] - 2026-11-01
 
 Supported: Paper 26.3, Java 25. Optional: CoreProtect 24.0+ (API 12).

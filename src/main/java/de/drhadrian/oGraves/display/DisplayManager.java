@@ -1,5 +1,6 @@
 package de.drhadrian.oGraves.display;
 
+import de.drhadrian.oGraves.Threads;
 import de.drhadrian.oGraves.config.PluginConfig;
 import de.drhadrian.oGraves.grave.Grave;
 import de.drhadrian.oGraves.grave.GraveService;
@@ -29,12 +30,12 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * What a grave shows with entities: the floating text above it (owner's name and time left) and,
@@ -43,6 +44,10 @@ import java.util.UUID;
  * All entities are non-persistent: they are never written to disk, so a crash or a removed plugin
  * can't leave orphans behind. They are spawned when a chunk loads and removed when it unloads. The
  * text is translatable, so every player reads it in their own language.
+ * <p>
+ * Threads (Folia): a grave's entities live in its tombstone's region and are spawned, changed and
+ * checked on that region's thread. Removing them is safe from any thread (it is handed to each
+ * entity's own thread); the tracking map is shared by all regions. Same as oShops.
  */
 // Not final: tests replace the entity spawning, which MockBukkit can't simulate.
 public class DisplayManager {
@@ -52,19 +57,24 @@ public class DisplayManager {
     /** The stone is seen from as far as a block would be (1.0 = 64 blocks). */
     private static final float MODEL_VIEW_RANGE = 1.5f;
 
+    private final Threads threads;
     private final Texts texts;
     private final NamespacedKey graveKey;
-    private final Map<UUID, Shown> shown = new HashMap<>();
-    private PluginConfig config;
+    private final Map<UUID, Shown> shown = new ConcurrentHashMap<>(); // read and changed by every region (Folia)
+    private volatile PluginConfig config;
 
     /** What is shown for one grave; the text is null when floating text is off, the model empty for other styles. */
     private record Shown(@Nullable TextDisplay text, @Nullable Component content, List<Display> model) {
 
-        void remove() {
+        /** Removes every entity, each on its own thread (now, where this thread owns it). */
+        void remove(final Threads threads) {
             if (this.text != null) {
-                this.text.remove();
+                final TextDisplay entity = this.text;
+                threads.onEntity(entity, entity::remove, null);
             }
-            this.model.forEach(Entity::remove);
+            for (final Display part : this.model) {
+                threads.onEntity(part, part::remove, null);
+            }
         }
 
         boolean owns(final Entity entity) {
@@ -72,7 +82,8 @@ public class DisplayManager {
         }
     }
 
-    public DisplayManager(final Plugin plugin, final Texts texts, final PluginConfig config) {
+    public DisplayManager(final Plugin plugin, final Threads threads, final Texts texts, final PluginConfig config) {
+        this.threads = threads;
         this.texts = texts;
         this.config = config;
         this.graveKey = new NamespacedKey(plugin, "grave_id");
@@ -82,10 +93,16 @@ public class DisplayManager {
         this.config = newConfig;
     }
 
-    /** Spawns or refreshes what a grave whose tombstone is in a loaded chunk shows. */
+    /**
+     * Spawns or refreshes what a grave whose tombstone is in a loaded chunk shows. On the grave's
+     * thread (its tombstone's region); elsewhere it does nothing, the next refresh there catches up.
+     */
     public void show(final Grave grave) {
         if (!grave.placed() || !grave.isActive() || !grave.base().isLoaded()) {
             this.hide(grave.id());
+            return;
+        }
+        if (!grave.base().ownedHere()) {
             return;
         }
         final Location base = grave.base().center();
@@ -137,15 +154,14 @@ public class DisplayManager {
     public void hide(final UUID graveId) {
         final Shown current = this.shown.remove(graveId);
         if (current != null) {
-            current.remove();
+            current.remove(this.threads);
         }
     }
 
     public void hideAll() {
-        for (final Shown current : this.shown.values()) {
-            current.remove();
+        for (final UUID id : List.copyOf(this.shown.keySet())) {
+            this.hide(id);
         }
-        this.shown.clear();
     }
 
     public Set<UUID> shownIds() {

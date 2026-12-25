@@ -15,7 +15,7 @@ import java.util.concurrent.CompletionException;
  *       problem is fixed and the plugin is reloaded.</li>
  *   <li>{@link State#MIGRATING}: a storage migration runs; reads work, writes are refused.</li>
  * </ul>
- * Only touched from the main thread.
+ * Only touched from the global thread.
  */
 public final class StorageManager {
 

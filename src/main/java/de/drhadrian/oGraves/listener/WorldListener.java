@@ -1,10 +1,10 @@
 package de.drhadrian.oGraves.listener;
 
 import de.drhadrian.oGraves.display.DisplayManager;
+import de.drhadrian.oGraves.grave.BlockPos;
 import de.drhadrian.oGraves.grave.Grave;
 import de.drhadrian.oGraves.grave.GraveRegistry;
 import de.drhadrian.oGraves.grave.GraveService;
-import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -15,7 +15,6 @@ import org.bukkit.event.world.ChunkLoadEvent;
 import org.bukkit.event.world.ChunkUnloadEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.event.world.WorldUnloadEvent;
-import org.bukkit.plugin.Plugin;
 
 import java.util.List;
 import java.util.UUID;
@@ -26,13 +25,11 @@ import java.util.UUID;
  */
 public final class WorldListener implements Listener {
 
-    private final Plugin plugin;
     private final GraveService service;
     private final GraveRegistry registry;
     private final DisplayManager displays;
 
-    public WorldListener(final Plugin plugin, final GraveService service) {
-        this.plugin = plugin;
+    public WorldListener(final GraveService service) {
         this.service = service;
         this.registry = service.registry();
         this.displays = service.displays();
@@ -47,8 +44,9 @@ public final class WorldListener implements Listener {
         final World world = chunk.getWorld();
         final int x = chunk.getX();
         final int z = chunk.getZ();
-        // Changing blocks or spawning entities while the chunk is still loading is asking for trouble; wait a tick.
-        Bukkit.getScheduler().runTask(this.plugin, () -> {
+        // Changing blocks or spawning entities while the chunk is still loading is asking for trouble; wait a tick
+        // (on the region that owns the chunk, Folia).
+        this.service.nextTickAt(new BlockPos(world.getUID(), x << 4, 0, z << 4), () -> {
             if (!world.isChunkLoaded(x, z)) {
                 return;
             }

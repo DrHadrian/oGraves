@@ -46,6 +46,8 @@ ograves:
     expired: "<prefix><error>This grave has expired. Its items are kept for the staff."
     gone: "<prefix><error>That grave doesn't exist anymore."
     unreadable: "<prefix><error>The items in this grave can't be read. Please tell an admin."
+    too-far: "<prefix><error>You're too far away from the grave."
+    busy: "<prefix><warn>Items from this grave are being handed out right now. Please try again in a moment."
     break-own: "<prefix><error>Graves can't be broken. Right-click it to get your items back."
 
   # Getting the items back
@@ -154,6 +156,7 @@ ograves:
     restore-title: "Restore again?"
     restore-body: "<warn>This grave was already <state> by <hl><player></hl> (<time>). Restoring it gives the <hl><count></hl> items it held at death to <hl><receiver></hl> again."
     restore-stale: "<prefix><error><hl><owner></hl>'s grave was just given back by someone else. Look again with /grave history."
+    receiver-left: "<prefix><error><hl><player></hl> left before the items arrived. Nothing was given."
 
   # Feedback for staff commands
   staff:
@@ -163,6 +166,7 @@ ograves:
     no-tombstone: "<prefix><error>That grave has no tombstone anymore (it expired)."
     teleported: "<prefix><success>Teleported to <hl><owner></hl>'s grave."
     owner-offline: "<prefix><error><hl><owner></hl> is offline. Add who gets the items: /grave restore <id> Name"
+    receiver-left: "<prefix><error><hl><player></hl> left before the items arrived. They stay in the grave."
     restored: "<prefix><success>Gave the items from <hl><owner></hl>'s grave to <hl><player></hl>."
     restored-to-you: "<prefix><success>You received the items from <hl><owner></hl>'s grave."
     dropped: "<prefix><warn>Your inventory was full: <hl><count></hl> items dropped at your feet."

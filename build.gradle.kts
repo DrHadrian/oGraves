@@ -24,7 +24,7 @@ dependencies {
 
     // Tests: JUnit 5 + MockBukkit (a simulated Paper 26.3 server).
     testImplementation("io.papermc.paper:paper-api:26.3.build.+")
-    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.118.0")
+    testImplementation("org.mockbukkit.mockbukkit:mockbukkit-v26.3:4.134.1")
     testImplementation(platform("org.junit:junit-bom:6.1.3")) // same JUnit as MockBukkit
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

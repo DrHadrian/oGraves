@@ -4,6 +4,8 @@ version: '${version}'
 main: de.drhadrian.oGraves.Main
 api-version: '26.3'
 load: POSTWORLD
+# Runs on Paper and on Folia (regionised threads): only the region-aware schedulers are used.
+folia-supported: true
 description: Graves that keep a player's items when they die, with a tombstone, trusted players and staff tools.
 
 authors: [ DrHadrian ]

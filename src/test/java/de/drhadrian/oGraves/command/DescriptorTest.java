@@ -104,4 +104,9 @@ class DescriptorTest {
         assertEquals(java.util.List.of("CoreProtect"), yaml.getStringList("softdepend"));
         assertFalse(yaml.contains("depend"), "no hard dependencies");
     }
+
+    @Test
+    void declaresFoliaSupport() {
+        assertTrue(pluginYml().getBoolean("folia-supported"), "oGraves runs on Folia");
+    }
 }

@@ -31,6 +31,15 @@ public record BlockPos(UUID world, int x, int y, int z) {
         return w != null && w.isChunkLoaded(this.x >> 4, this.z >> 4);
     }
 
+    /**
+     * True if this thread may touch the block: its chunk is loaded and this thread ticks the region
+     * that owns it (Paper: the main thread; Folia: that region's thread).
+     */
+    public boolean ownedHere() {
+        final World w = this.bukkitWorld();
+        return w != null && w.isChunkLoaded(this.x >> 4, this.z >> 4) && Bukkit.isOwnedByCurrentRegion(new Location(w, this.x, this.y, this.z));
+    }
+
     /** The block {@code dy} blocks above (negative: below). */
     public BlockPos up(final int dy) {
         return new BlockPos(this.world, this.x, this.y + dy, this.z);

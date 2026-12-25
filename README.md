@@ -25,19 +25,19 @@ The tombstone is a carved, mossy headstone with the player's name on it and thei
 ## Installation
 
 **Requirements**
-- Paper **26.3** (tested on 26.3; other versions show a warning in `/grave status`)
+- Paper or Folia **26.3** (the same jar runs on both; tested on Paper 26.3, not yet on a real Folia server; other versions show a warning in `/grave status`)
 - Java **25**
 - No other plugins needed. A permission plugin such as LuckPerms is strongly recommended, because every permission defaults to `false`.
 - Optional: **CoreProtect** 24.0 or newer (API 12+) to log graves there (see [Logging](#logging)).
 - Internet access on the first start: Paper downloads the connection pool HikariCP 7.0.2 from Maven Central (listed in `plugin.yml` `libraries`). On a server without internet access, see [Storage](#storage).
 
 **Steps**
-1. Put `oGraves-1.2.0.jar` into `plugins/`.
+1. Put `oGraves-1.3.0.jar` into `plugins/`.
 2. Start the server. oGraves creates `plugins/oGraves/config.yml`, `plugins/oGraves/lang/en.yml`, `lang/de.yml` and the SQLite database `graves.db`.
 3. Grant permissions (see [Permissions](#permissions)). **Being OP is not enough.** Players only get graves with `ograves.command.loot`; without it their items drop like in vanilla.
 4. Check `/grave status` (or the `Startup checks: …` line in the console).
 
-On every start the console shows `oGraves 1.2.0 enabled.` and a one-line summary of the startup checks, plus one line per problem.
+On every start the console shows `oGraves 1.3.0 enabled.` and a one-line summary of the startup checks, plus one line per problem.
 
 ## How it works
 
@@ -69,6 +69,7 @@ The player gets a message on the death screen: `Graves » Your items are in a gr
 - **Right-click** the tombstone (head or base): every item goes back into the slot it came from, armor and off hand included, as long as that slot is free. Everything else goes onto matching stacks and into free slots. The experience comes back too. What doesn't fit stays in the grave; right-click again after making room.
 - **Sneak + right-click**: a chest menu shows the grave's items (paged). Click an item to take it. The experience comes with the first item taken.
 - A grave that is empty disappears and the original blocks come back, with a small puff of soul particles.
+- Staff with `ograves.admin.open` can take items through `/grave open` from anywhere, and `/grave restore` gives a grave to a player anywhere. On Folia, when that player is in another region, the items leave the grave first and arrive a tick later; if the player logs off before that, they go back into the grave and the staff member is told.
 - Everyone else who clicks it reads `This is Steve's grave.`
 
 ### Sharing a grave
@@ -387,6 +388,8 @@ Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessa
 | `ograves.grave.expired` | – |
 | `ograves.grave.gone` | – |
 | `ograves.grave.unreadable` | – |
+| `ograves.grave.too-far` | – |
+| `ograves.grave.busy` | – |
 | `ograves.grave.break-own` | – |
 | `ograves.loot.all` | – |
 | `ograves.loot.all-other` | `<owner>` |
@@ -457,12 +460,14 @@ Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessa
 | `ograves.history.restore-title` | – |
 | `ograves.history.restore-body` | `<state>`, `<player>`, `<time>`, `<count>`, `<receiver>` |
 | `ograves.history.restore-stale` | `<owner>` |
+| `ograves.history.receiver-left` | `<player>` |
 | `ograves.staff.look-at-grave` | – |
 | `ograves.staff.unknown-grave` | `<id>` |
 | `ograves.staff.world-missing` | – |
 | `ograves.staff.no-tombstone` | – |
 | `ograves.staff.teleported` | `<owner>` |
 | `ograves.staff.owner-offline` | `<owner>`, `<id>` |
+| `ograves.staff.receiver-left` | `<player>` |
 | `ograves.staff.restored` | `<owner>`, `<player>` |
 | `ograves.staff.restored-to-you` | `<owner>` |
 | `ograves.staff.dropped` | `<count>` |
@@ -588,7 +593,7 @@ Text without a tag is shown in the base colour `#C9CED6`. All standard MiniMessa
 
 ```
 Graves » Status
-  • Version: 1.2.0 on Paper 26.3 ✔
+  • Version: 1.3.0 on Paper 26.3 ✔
   • Storage: SQLite · schema 2 · 3 ms ✔
   • Language files: de, en ✔
   • Config: 1 problem ⚠ expiry.minutes = -5, using 180
@@ -603,7 +608,7 @@ Graves » Status
 
 | Line | Warning / failure | What to do |
 |---|---|---|
-| **Version** | ⚠ *not tested on this server version* | oGraves 1.2.0 was tested on Paper 26.3. It probably works, but test it before using it on a live server |
+| **Version** | ⚠ *not tested on this server version* | oGraves 1.3.0 was tested on Paper 26.3. It probably works, but test it before using it on a live server |
 | **Storage** | ✖ *locked: …* | The storage couldn't be opened (reason shown), or `config.yml` can't be read. Graves are locked. Fix it, then `/grave reload` |
 | | ✖ *no answer: …* / *no answer within 10 s* | The database stopped answering. Check that it runs and the network |
 | | ⚠ *slow* | A round trip took more than 500 ms. Check the database server and the connection |
@@ -634,12 +639,19 @@ Graves » Status
 | A `headstone` grave shows only the head on an invisible block | The chunk just loaded (the stone appears within a second), or the client is too far away (the stone is visible up to about 96 blocks) |
 | A player's head shows the default skin | The skin is filled in by the client; it can take a moment, or the player changed their skin |
 | A trusted player can't loot | They need `ograves.command.loot` too, and the grave must not be expired |
+| "You're too far away from the grave" | Folia only: the click came from a thread that doesn't own the tombstone's region. Walk up to the grave and click again |
+| "Items from this grave are being handed out right now" | Folia only: a staff restore or take is on its way to a player in another region (one tick). Try again |
+| "… left before the items arrived" | The receiver logged off during a restore. Nothing was lost: the items are back in the grave (or, for a finished grave, nothing was given) |
 
 **Removing the plugin**: tombstones are normal blocks. Without oGraves they are no longer protected and the items in the database are no longer reachable; `headstone` graves leave a bare barrier block with the head on it (the stone itself is never saved, so it disappears with the plugin). Restore or empty all graves first (`/grave list expired`, `/grave restore`).
 
 ## Upgrading
 
 oGraves updates `config.yml`, the language files and the storage automatically on the first start of a new version, after a backup (see [Backups](#backups)).
+
+### Upgrading from 1.2 to 1.3
+
+Nothing to do; just replace the jar. The same jar now also runs on **Folia** (regionised threads). New messages (`grave.too-far`, `grave.busy`, `staff.receiver-left`, `history.receiver-left`) are added to your language files automatically.
 
 ### Upgrading from 1.1 to 1.2
 
@@ -667,6 +679,7 @@ Nothing to do; just replace the jar. What happens on the first start:
 ```
 de.drhadrian.oGraves
 ├── Main                 wiring, enable/disable, reload, the 1-second grave tick
+├── Threads              where code runs (Paper's main thread, Folia's regions and global thread)
 ├── command/             GraveCommand (the /grave tree), StorageCommands, Permissions, argument types
 ├── config/              PluginConfig (validated snapshot), ConfigReader, ConfigFile (config-version, updates)
 ├── display/             DisplayManager: the floating text and the headstone model (non-persistent display entities)
@@ -680,19 +693,36 @@ de.drhadrian.oGraves
 └── ui/                  GraveMenus (chest menu), GraveDialogs (share picker, confirmations), OpenDialogs, Sounds
 ```
 
-`Palette`, `Msg`, `Lang`, `Format`, `Sounds`, `OpenDialogs`, the storage infrastructure (including `SqlDialect`) and the `.health` framework (including `DependenciesCheck`) are shared with the other plugins of the ecosystem and must stay identical. 1.2.0 brought `SqlDialect` (`onConflictAdd`) and `DependenciesCheck` (optional plugins such as CoreProtect) up to the versions in oShops. The `.log` package follows oShops (`ActionLog` is the same apart from the plugin name).
+`Palette`, `Msg`, `Lang`, `Format`, `Sounds`, `Threads`, `OpenDialogs`, the storage infrastructure (including `SqlDialect`) and the `.health` framework (including `DependenciesCheck` and `Diagnostics`) are shared with the other plugins of the ecosystem and must stay identical. 1.3.0 took over `Threads`, `OpenDialogs` and `Diagnostics` from oStats (Folia) and `Sounds` with `MILESTONE`, `COMMUNITY_GOAL` and `HOVER` from oRadial; the other plugins take over `HOVER` the same way. 1.2.0 brought `SqlDialect` (`onConflictAdd`) and `DependenciesCheck` (optional plugins such as CoreProtect) up to the versions in oShops. The `.log` package follows oShops (`ActionLog` is the same apart from the plugin name).
 
 ### How it works inside
 
 - **Memory is the truth while running.** On start every grave is loaded into `GraveRegistry` (indexed by id, and for graves with a tombstone also by block and chunk). Reads come from memory; changes are written through the repositories on one storage thread, in order.
-- **Everything happens on the main thread.** Looting plans the result on copies of the player's inventory (`LootPlanner`), then writes the changed slots and the grave in the same tick. The item menu re-checks the clicked stack against the grave at the moment of the click, so stale menus can't duplicate anything.
+- **Looting is one step.** Looting plans the result on copies of the player's inventory (`LootPlanner`), then writes the changed slots and the grave in the same tick, on the thread that owns both (see Threads below). The item menu re-checks the clicked stack against the grave at the moment of the click, so stale menus can't duplicate anything.
 - **Creating a grave** clears the death drops only after the tombstone is built and the grave is registered; if anything fails before that, the grave is undone and the items drop normally.
 - **Tombstones** replace two blocks whose block data is stored and put back when the grave goes away (now, or when the chunk loads). Blocks are only put back if the tombstone is still there, so nothing someone else placed is ever overwritten. The head carries a hidden `ograves:grave` tag for the locked-storage protection.
 - **Display entities** (`DisplayManager`): the floating text and the `headstone` model (block displays described by `HeadstoneModel`, plus a text display for the engraving) are non-persistent and tagged with `ograves:grave_id`. They are spawned when a grave's chunk is loaded and removed when it unloads, on reload and on disable; any tagged entity that comes back from disk is removed as a leftover.
 - **Finished graves** (looted, restored, removed) leave the registry and the world but stay in the storage with `finished_at`/`finished_by` and their `snapshot` (the items and xp at death), unless `logging.history` is off. Only active and expired graves are loaded on start (`findLive`); `/grave history` and restoring a finished grave read the storage on demand.
 - **Logging**: every action calls `BlockLog` (CoreProtect or nothing) for the blocks it changes and writes one `ActionLog` line, after it succeeded and in the same tick. The actor is the player (`CommandSender`), or `#oGraves` (`ActionLog.AUTOMATIC`) for the console and automatic actions.
-- **Expiry** runs every second: graves past their time expire, owners in the warning window are warned once (`warned` is stored), and the countdown text is refreshed.
+- **Expiry** runs every second on the global thread, which hands each grave to its own thread: graves past their time expire, owners in the warning window are warned once (`warned` is stored), and the countdown text is refreshed.
 - **Items** are stored with Paper's serialization (with data version) together with their slot, so they upgrade with Minecraft.
+
+### Threads (Paper and Folia)
+
+The same jar runs on Paper and on Folia. Folia has no single main thread: the world is split into regions that tick on their own threads, a global thread runs everything not tied to a place, and each player belongs to the thread of the region they stand in. On Paper all of these are the main thread, so everything below runs right away, as before. oGraves only uses Paper's region-aware schedulers, through `Threads`; the classic Bukkit scheduler isn't used at all (it doesn't exist on Folia).
+
+| State or action | Thread | Notes |
+|---|---|---|
+| A grave: its items, experience, trust list, tombstone, floating text, expiry | The region that owns the tombstone's block; the global thread while that chunk isn't loaded | Deaths, clicks on the tombstone and chunk loads already arrive there. Commands, the per-second tick, joins (new owner name), dialogs and reloads hand the work over (`GraveService.onGraveThread`), and check again when they get there |
+| Creating a grave | The dying player's region | Only blocks of that region are used; a spot in another region counts as no room |
+| `GraveRegistry`, displays' and menus' tracking maps, the hand-overs | Any thread reads, the grave's thread changes | Concurrent maps, so every region can ask "is there a grave here?" without waiting. A grave's fields are volatile, its items and trusted players immutable copies |
+| Items for a player in another region (a restore, `/grave open` from afar) | The grave's thread, then the player's | The items leave the grave first (saved), then go to the player's thread. If the player left, or doesn't have room for a menu item, they go back into the grave; if the grave is gone by then, they drop at the tombstone. Exactly one side claims each hand-over, so nothing is duplicated. While items are on their way the grave can't expire, be removed or finish. On disable, hand-overs that haven't arrived go back into their graves before the storage closes |
+| Players: inventories, menus, dialogs, sounds, teleports | The player's thread | `Threads.onPlayer` / `Threads.forPlayer`; messages are sent right away (safe from any thread), their sound on the player's thread. A menu stays tracked until it is really closed on the viewer's thread, so every click in it is cancelled. Teleports use `teleportAsync`; to a grave in another region the spot is on top of the tombstone |
+| Config, language files, reload, storage switch and migration | Global thread | `/grave reload` from a player is handed there |
+| Storage | Its own thread | Futures continue on a named thread. Graves from a newly opened storage are read there while writes wait, then swapped in on the global thread; no game thread waits for the storage (only startup does, before anything ticks) |
+| Health checks | Storage check async, results on the global thread | They only read |
+
+`FoliaReadinessTest` reads the sources and fails on the classic scheduler, a synchronous teleport, or a player action outside a task for the player's thread. `GraveThreadsTest` checks that work arriving on a thread that doesn't own the grave is refused or handed over, and that hand-overs whose player left come back. MockBukkit runs every region on one thread, so real Folia behaviour still needs a test on a Folia server.
 
 ### Storage layout
 

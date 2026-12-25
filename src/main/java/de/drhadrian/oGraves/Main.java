@@ -40,7 +40,6 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 import org.jspecify.annotations.Nullable;
 
 import java.io.File;
@@ -58,6 +57,8 @@ public class Main extends JavaPlugin {
     public static final String NAMESPACE = "ograves";
     private static final String UNREADABLE_CONFIG = "config.yml can't be read, so the storage settings are unknown";
 
+    /** Where code runs (Paper's main thread, or Folia's regions); see Threads and README "Threads". */
+    private Threads threads;
     private StorageManager storage;
     private StorageCommands migrations;
     private Format format;
@@ -69,14 +70,14 @@ public class Main extends JavaPlugin {
     private volatile BlockLogs.@Nullable Resolved blockLog;
     private @Nullable ActionLog actionLog;
     /** Deletes old log files, loot entries and finished graves once a day (logging.keep-days). */
-    private @Nullable BukkitTask retention;
+    private Threads.@Nullable Repeating retention;
     private GraveService service;
     private GraveDialogs dialogs;
     private ConfigFile configFile;
     private List<ConfigProblem> configProblems = List.of();
     private boolean configReadable = true;
     private Diagnostics diagnostics;
-    private @Nullable BukkitTask ticker;
+    private Threads.@Nullable Repeating ticker;
 
     /** config.yml after updating and validating it. */
     private record Loaded(PluginConfig config, StorageSettings storage, boolean readable) {
@@ -84,6 +85,8 @@ public class Main extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        this.threads = new Threads(this);
+        Threads.install(this.threads);
         this.configFile = new ConfigFile(new File(this.getDataFolder(), "config.yml"), this.bundledConfig(), this.getSLF4JLogger());
         final Loaded loaded = this.loadConfig();
         final PluginConfig config = loaded.config();
@@ -105,7 +108,7 @@ public class Main extends JavaPlugin {
         }
 
         this.displays = this.createDisplays(this.texts, config);
-        this.service = new GraveService(this, this.texts, config, this.storage, this.displays);
+        this.service = new GraveService(this, this.threads, this.texts, config, this.storage, this.displays);
         this.actionLog = new ActionLog(this.getDataFolder().toPath().resolve("logs"), ZoneId.systemDefault(), this.getSLF4JLogger(), id -> {
             final World world = Bukkit.getWorld(id);
             return world == null ? null : world.getName();
@@ -121,7 +124,7 @@ public class Main extends JavaPlugin {
         final PluginManager pm = this.getServer().getPluginManager();
         pm.registerEvents(new GraveListener(this.service, this.dialogs), this);
         pm.registerEvents(new ProtectionListener(this.service.registry()), this);
-        pm.registerEvents(new WorldListener(this, this.service), this);
+        pm.registerEvents(new WorldListener(this.service), this);
         pm.registerEvents(new LockedStorageListener(this.service), this);
 
         this.migrations = new StorageCommands(this, this.storage, this.service, this.dialogs, this.format);
@@ -131,9 +134,9 @@ public class Main extends JavaPlugin {
             event.registrar().register(tree.build(), "Graves: your graves, sharing them, staff tools and admin commands."));
 
         this.service.showLoaded();
-        this.ticker = this.getServer().getScheduler().runTaskTimer(this, this::tick, 20L, 20L);
+        this.ticker = this.threads.timer(this::tick, 20L, 20L);
         // First a minute after startup (the server is busy before), then once a day.
-        this.retention = this.getServer().getScheduler().runTaskTimer(this, this::deleteOldLogs, 20L * 60, 20L * 60 * 60 * 24);
+        this.retention = this.threads.timer(this::deleteOldLogs, 20L * 60, 20L * 60 * 60 * 24);
 
         this.diagnostics = new Diagnostics(this, NAMESPACE, "/" + GraveCommand.ROOT + " status", this.healthChecks());
         this.getSLF4JLogger().info(this.getPluginMeta().getName() + " " + this.getPluginMeta().getVersion() + " enabled.");
@@ -151,8 +154,7 @@ public class Main extends JavaPlugin {
 
     /** The checks behind the startup summary and {@code /grave status}, in display order. */
     private HealthCheckRunner healthChecks() {
-        final HealthCheckRunner runner = new HealthCheckRunner(NAMESPACE, this.getSLF4JLogger(),
-            task -> this.getServer().getScheduler().runTaskAsynchronously(this, task));
+        final HealthCheckRunner runner = new HealthCheckRunner(NAMESPACE, this.getSLF4JLogger(), this.threads.async());
         runner.register(new VersionCheck(NAMESPACE, this.getPluginMeta().getVersion(), Bukkit::getName, Bukkit::getMinecraftVersion));
         runner.register(new StorageCheck(NAMESPACE, this.storage));
         runner.register(new LanguagesCheck(NAMESPACE, this.translations));
@@ -267,7 +269,7 @@ public class Main extends JavaPlugin {
             this.dialogs.open().closeAll();
         }
         if (this.service != null) {
-            this.service.menus().closeEverything();
+            this.service.menus().closeEverythingNow();
         }
         if (this.translations != null) {
             this.translations.unload();
@@ -278,17 +280,26 @@ public class Main extends JavaPlugin {
         if (this.migrations != null) {
             this.migrations.cancelRunning();
         }
+        if (this.service != null) {
+            this.service.returnHandOvers(); // items on their way to a player go back into their grave first
+        }
         if (this.storage != null) {
             this.storage.close(); // finishes every queued write first
         }
         if (this.actionLog != null) {
             this.actionLog.close(); // writes every queued line first
         }
+        Threads.install(null);
+    }
+
+    /** Where code runs; for subclasses in tests. */
+    protected Threads threads() {
+        return this.threads;
     }
 
     /** The floating texts. Overridden in tests, where MockBukkit can't simulate display entities. */
     protected DisplayManager createDisplays(final Texts texts, final PluginConfig config) {
-        return new DisplayManager(this, texts, config);
+        return new DisplayManager(this, this.threads, texts, config);
     }
 
     /** How item names are rendered. Overridden in tests, where MockBukkit lacks {@code effectiveName()}. */
@@ -298,7 +309,8 @@ public class Main extends JavaPlugin {
 
     /**
      * {@code /grave reload}: checks the permission itself, since commands can also come from other
-     * sources. Replies once the startup checks ran again ({@code reloaded} or
+     * sources. The reload runs on the global thread (a player's command arrives on their region's
+     * thread on Folia) and replies once the startup checks ran again ({@code reloaded} or
      * {@code reloaded-with-problems}).
      */
     public boolean reload(final CommandSender actor) {
@@ -310,15 +322,22 @@ public class Main extends JavaPlugin {
             this.service.checkWritable(actor); // "data is being migrated, try again in a moment"
             return false;
         }
-        this.reload();
-        this.getSLF4JLogger().info(actor.getName() + " reloaded the configuration.");
-        this.diagnostics.afterReload(actor);
+        this.threads.onGlobal(() -> {
+            if (this.storage.state() == StorageManager.State.MIGRATING) {
+                this.service.checkWritable(actor);
+                return;
+            }
+            this.reload();
+            this.getSLF4JLogger().info(actor.getName() + " reloaded the configuration.");
+            this.diagnostics.afterReload(actor);
+        });
         return true;
     }
 
     /**
      * Re-reads config.yml and the lang files. If the storage settings changed (or the storage was
      * locked), the old backend is flushed and closed and the graves are loaded from the new one.
+     * Global thread.
      */
     public void reload() {
         this.dialogs.open().closeAll();
@@ -338,9 +357,11 @@ public class Main extends JavaPlugin {
         if (this.actionLog != null) {
             this.actionLog.enabled(config.logFiles());
         }
-        this.reopenStorage(loaded.storage(), false);
-        this.displays.hideAll();
-        this.service.showLoaded();
+        if (!this.reopenStorage(loaded.storage(), false)) {
+            // Same storage: the loaded graves stay, only their texts are drawn again.
+            this.displays.hideAll();
+            this.service.showLoaded();
+        }
         this.deleteOldLogs(); // a new keep-days takes effect right away
     }
 
@@ -356,20 +377,41 @@ public class Main extends JavaPlugin {
         }
         final StorageSettings settings = this.configReadable
             ? StorageSettings.load(this.getConfig(), this.getDataFolder(), this.getSLF4JLogger()) : current;
-        this.reopenStorage(settings, force);
-        this.displays.hideAll();
-        this.service.showLoaded();
+        if (!this.reopenStorage(settings, force)) {
+            this.displays.hideAll();
+            this.service.showLoaded();
+        }
     }
 
-    private void reopenStorage(final StorageSettings settings, final boolean force) {
+    /**
+     * Global thread. Reopens the storage when needed and then loads the graves from it: they are read
+     * on the storage thread while writes wait ("data is being migrated"), and swapped in on the
+     * global thread, so no game thread waits for the storage and the old graves stay protected until
+     * the new ones are in (as in oShops). Returns true if the storage was reopened.
+     */
+    private boolean reopenStorage(final StorageSettings settings, final boolean force) {
         if (force) {
             this.storage.close();
         }
-        if (this.storage.reopen(settings)) {
-            this.service.clearLoaded();
-            if (!this.storage.locked()) {
-                this.service.loadAll();
-            }
+        if (!this.storage.reopen(settings)) {
+            return false;
         }
+        if (this.storage.locked()) {
+            this.service.clearLoaded(); // tombstones stay protected by their hidden tag
+            return true;
+        }
+        final boolean froze = this.storage.freeze();
+        this.service.readAll().whenCompleteAsync((rows, error) -> {
+            if (froze) {
+                this.storage.unfreeze();
+            }
+            if (error != null) {
+                this.getSLF4JLogger().error("Could not load the graves from the storage; the graves loaded before stay active", error);
+                return;
+            }
+            this.service.apply(rows);
+            this.service.showLoaded();
+        }, this.threads.global());
+        return true;
     }
 }

@@ -3,6 +3,7 @@ package de.drhadrian.oGraves.command;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import de.drhadrian.oGraves.Main;
+import de.drhadrian.oGraves.Threads;
 import de.drhadrian.oGraves.grave.GraveService;
 import de.drhadrian.oGraves.storage.StorageBackend;
 import de.drhadrian.oGraves.storage.StorageBackends;
@@ -14,6 +15,7 @@ import de.drhadrian.oGraves.storage.StorageType;
 import de.drhadrian.oGraves.text.Format;
 import de.drhadrian.oGraves.text.Msg;
 import de.drhadrian.oGraves.text.Palette;
+import de.drhadrian.oGraves.text.Texts;
 import de.drhadrian.oGraves.ui.GraveDialogs;
 import de.drhadrian.oGraves.ui.Sounds;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -55,10 +57,12 @@ public final class StorageCommands {
     private final Main plugin;
     private final StorageManager storage;
     private final GraveService service;
+    /** Runs tasks on the global thread (Paper: main thread), which owns the migration state. */
+    private final Threads threads;
     private final GraveDialogs dialogs;
     private final Format format;
     private final StorageMigrator migrator;
-    /** Main thread only: a migration is being prepared or running. */
+    /** Global thread only: a migration is being prepared or running. */
     private boolean busy;
     private volatile boolean cancelled;
     private @Nullable CompletableFuture<?> running;
@@ -68,6 +72,7 @@ public final class StorageCommands {
         this.plugin = plugin;
         this.storage = storage;
         this.service = service;
+        this.threads = service.threads();
         this.dialogs = dialogs;
         this.format = format;
         this.migrator = new StorageMigrator(plugin.getSLF4JLogger());
@@ -92,18 +97,22 @@ public final class StorageCommands {
     }
 
     private static void send(final CommandSender sender, final Component message, final @Nullable Sound sound) {
-        sender.sendMessage(message);
-        if (sound != null && sender instanceof final Player player) {
-            player.playSound(sound);
-        }
+        Texts.send(sender, message, sound);
     }
 
     private static Component typeName(final StorageType type) {
         return Component.text(type.displayName());
     }
 
-    /** Validates, then opens both sides off the main thread; asks for confirmation if the target has data. */
+    /**
+     * Validates, then opens both sides off the game threads; asks for confirmation if the target has
+     * data. Runs on the global thread (a player's command arrives on their region's thread on Folia).
+     */
     public int migrate(final CommandSender sender, final StorageType from, final StorageType to, final boolean confirmed) {
+        if (!Bukkit.isGlobalTickThread()) {
+            this.threads.onGlobal(() -> this.migrate(sender, from, to, confirmed));
+            return Command.SINGLE_SUCCESS;
+        }
         if (!Permissions.has(sender, Permissions.STORAGE)) {
             send(sender, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
             return 0;
@@ -145,7 +154,7 @@ public final class StorageCommands {
                 closeAll(source, target, thread);
                 return;
             }
-            Bukkit.getScheduler().runTask(this.plugin, () -> this.opened(sender, from, to, confirmed, source, target, thread, existing, error));
+            this.threads.global().execute(() -> this.opened(sender, from, to, confirmed, source, target, thread, existing, error));
         });
         return Command.SINGLE_SUCCESS;
     }
@@ -201,7 +210,7 @@ public final class StorageCommands {
                     final long now = System.currentTimeMillis();
                     if (now - lastProgress[0] >= PROGRESS_INTERVAL_MILLIS) {
                         lastProgress[0] = now;
-                        Bukkit.getScheduler().runTask(this.plugin, () -> send(sender, Msg.of("ograves.storage.progress",
+                        this.threads.global().execute(() -> send(sender, Msg.of("ograves.storage.progress",
                             Argument.component("done", this.format.integer(done, localeOf(sender))),
                             Argument.component("total", this.format.integer(total, localeOf(sender)))), null));
                     }
@@ -217,7 +226,7 @@ public final class StorageCommands {
             if (!this.plugin.isEnabled()) {
                 return; // server stopping: the target was rolled back, nothing else to do
             }
-            Bukkit.getScheduler().runTask(this.plugin, () -> {
+            this.threads.global().execute(() -> {
                 this.busy = false;
                 if (froze) {
                     this.storage.unfreeze();
@@ -238,7 +247,8 @@ public final class StorageCommands {
                     switchButton = Msg.of("ograves.storage.switch-now", Argument.component("to", typeName(to)))
                         .color(Palette.PRIMARY)
                         .hoverEvent(HoverEvent.showText(Msg.of("ograves.storage.click-to-switch")))
-                        .clickEvent(ClickEvent.callback(audience -> this.switchTo(audience, to), SWITCH_CLICK));
+                        // Callbacks come on the clicker's thread (Folia): switching and reloading run on the global thread.
+                        .clickEvent(ClickEvent.callback(audience -> this.threads.onGlobal(() -> this.switchTo(audience, to)), SWITCH_CLICK));
                 }
                 send(sender, Msg.of("ograves.storage.finished",
                     Argument.component("count", this.format.integer(result.total(), localeOf(sender))),
@@ -260,8 +270,11 @@ public final class StorageCommands {
     /** The "switch now" button: sets storage.type in config.yml (comments are kept) and reloads. */
     private void switchTo(final Audience clicker, final StorageType to) {
         if (!(clicker instanceof final CommandSender sender) || !Permissions.has(sender, Permissions.STORAGE)) {
-            clicker.sendMessage(Msg.of("ograves.common.no-permission"));
-            clicker.playSound(Sounds.ERROR);
+            if (clicker instanceof final CommandSender who) {
+                Texts.send(who, Msg.of("ograves.common.no-permission"), Sounds.ERROR);
+            } else {
+                clicker.sendMessage(Msg.of("ograves.common.no-permission"));
+            }
             return;
         }
         if (this.busy || this.storage.state() == StorageManager.State.MIGRATING) {

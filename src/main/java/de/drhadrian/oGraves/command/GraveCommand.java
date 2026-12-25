@@ -100,7 +100,7 @@ public final class GraveCommand {
                 .executes(this.safe(ctx -> this.withTarget(ctx, grave -> this.inspect(ctx.getSource().getSender(), grave))))
                 .then(this.grave().executes(this.safe(ctx -> this.inspect(ctx.getSource().getSender(), graveOf(ctx))))))
             .then(Commands.literal("tp").requires(playerWith(Permissions.TP))
-                .then(this.grave().executes(this.safe(ctx -> this.teleport(executor(ctx), graveOf(ctx))))))
+                .then(this.grave().executes(this.safe(ctx -> this.teleportTo(executor(ctx), graveOf(ctx))))))
             .then(Commands.literal("open").requires(playerWith(Permissions.OPEN))
                 .executes(this.safe(ctx -> this.withTarget(ctx, grave -> this.open(executor(ctx), grave))))
                 .then(this.grave().executes(this.safe(ctx -> this.open(executor(ctx), graveOf(ctx))))))
@@ -514,7 +514,7 @@ public final class GraveCommand {
         return Command.SINGLE_SUCCESS;
     }
 
-    private int teleport(final Player player, final Grave grave) {
+    private int teleportTo(final Player player, final Grave grave) {
         if (!grave.placed()) {
             Texts.send(player, Msg.of("ograves.staff.no-tombstone"), Sounds.ERROR);
             return 0;
@@ -524,11 +524,12 @@ public final class GraveCommand {
             Texts.send(player, Msg.of("ograves.staff.world-missing"), Sounds.ERROR);
             return 0;
         }
-        player.teleportAsync(spot).thenAccept(ok -> {
+        // The reply comes on the player's thread once they are there (Folia: maybe another region by then).
+        player.teleportAsync(spot).thenAccept(ok -> this.service.threads().onPlayer(player, () -> {
             if (ok) {
                 Texts.send(player, Msg.of("ograves.staff.teleported", Argument.string("owner", grave.ownerName())), Sounds.SUCCESS);
             }
-        });
+        }));
         return Command.SINGLE_SUCCESS;
     }
 
@@ -550,9 +551,9 @@ public final class GraveCommand {
             return 0;
         }
         this.service.storage().graves().find(ref.id()).thenAccept(record ->
-            Bukkit.getScheduler().runTask(this.plugin, () -> this.restoreFinished(sender, ref.id(), record, receiver, confirmed))
+            this.service.threads().global().execute(() -> this.restoreFinished(sender, ref.id(), record, receiver, confirmed))
         ).exceptionally(error -> {
-            Bukkit.getScheduler().runTask(this.plugin, () -> Texts.send(sender, Msg.of("ograves.staff.storage-error"), Sounds.ERROR));
+            this.service.threads().global().execute(() -> Texts.send(sender, Msg.of("ograves.staff.storage-error"), Sounds.ERROR));
             return null;
         });
         return Command.SINGLE_SUCCESS;
@@ -708,9 +709,9 @@ public final class GraveCommand {
             return 0;
         }
         this.service.storage().loots().ofPlayer(player.id(), page, PAGE_SIZE).thenAccept(rows ->
-            Bukkit.getScheduler().runTask(this.plugin, () -> this.showLog(sender, player, page, rows))
+            this.service.threads().global().execute(() -> this.showLog(sender, player, page, rows))
         ).exceptionally(error -> {
-            Bukkit.getScheduler().runTask(this.plugin, () -> Texts.send(sender, Msg.of("ograves.staff.storage-error"), Sounds.ERROR));
+            this.service.threads().global().execute(() -> Texts.send(sender, Msg.of("ograves.staff.storage-error"), Sounds.ERROR));
             return null;
         });
         return Command.SINGLE_SUCCESS;
@@ -752,10 +753,10 @@ public final class GraveCommand {
         }
         this.service.storage().graves().countOfOwner(player.id())
             .thenCombine(this.service.storage().graves().ofOwner(player.id(), page, PAGE_SIZE), (total, rows) -> {
-                Bukkit.getScheduler().runTask(this.plugin, () -> this.showHistory(sender, player, page, total, rows));
+                this.service.threads().global().execute(() -> this.showHistory(sender, player, page, total, rows));
                 return null;
             }).exceptionally(error -> {
-                Bukkit.getScheduler().runTask(this.plugin, () -> Texts.send(sender, Msg.of("ograves.staff.storage-error"), Sounds.ERROR));
+                this.service.threads().global().execute(() -> Texts.send(sender, Msg.of("ograves.staff.storage-error"), Sounds.ERROR));
                 return null;
             });
         return Command.SINGLE_SUCCESS;

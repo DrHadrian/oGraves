@@ -1,5 +1,6 @@
 package de.drhadrian.oGraves.ui;
 
+import de.drhadrian.oGraves.Threads;
 import de.drhadrian.oGraves.grave.Grave;
 import de.drhadrian.oGraves.grave.GraveService;
 import de.drhadrian.oGraves.text.Msg;
@@ -36,6 +37,9 @@ import java.util.function.BiConsumer;
  * Native Minecraft dialogs (Paper Dialog API): the player picker for sharing a grave and the
  * confirmation before destructive staff actions. Confirm/primary button left, Cancel right; Escape
  * does the same as Cancel. Everything is rendered for the viewer's language.
+ *
+ * <p>Threads (Folia): dialogs are shown on the viewer's thread, and button callbacks (which can come
+ * on any thread) are handed to the clicking player's thread first. Same as oShops.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class GraveDialogs {
@@ -48,10 +52,12 @@ public final class GraveDialogs {
         .build();
 
     private final GraveService service;
+    private final Threads threads;
     private final OpenDialogs open = new OpenDialogs();
 
     public GraveDialogs(final GraveService service) {
         this.service = service;
+        this.threads = service.threads();
     }
 
     /** Which players may still have one of our dialogs open. */
@@ -146,7 +152,7 @@ public final class GraveDialogs {
         final Locale locale = player.locale();
         // Cancel also goes through a callback, only so we know the dialog is closed.
         final ActionButton cancel = ActionButton.builder(render(Msg.of("ograves.common.cancel-button"), locale)).width(120)
-            .action(this.callback(player, (p, response) -> p.playSound(Sounds.CLICK)))
+            .action(this.callback(player, (p, response) -> Threads.forPlayer(p, () -> p.playSound(Sounds.CLICK))))
             .build();
         final Dialog dialog = Dialog.create(builder -> builder.empty()
             .base(DialogBase.builder(title(title, locale))
@@ -157,8 +163,10 @@ public final class GraveDialogs {
                 .build())
             .type(DialogType.confirmation(confirm, cancel)));
         this.open.opened(player);
-        player.showDialog(dialog);
-        player.playSound(sound);
+        Threads.forPlayer(player, () -> {
+            player.showDialog(dialog);
+            player.playSound(sound);
+        });
     }
 
     /** Runs a button action; an unexpected error is logged with context and the player gets a short message. */
@@ -177,7 +185,7 @@ public final class GraveDialogs {
         final DialogActionCallback callback = (final DialogResponseView response, final Audience audience) -> {
             if (audience instanceof final Player player && player.getUniqueId().equals(viewerId) && player.isOnline()) {
                 this.open.answered(viewerId); // every button closes the dialog
-                this.runSafely(player, () -> action.accept(player, response));
+                this.threads.onPlayer(player, () -> this.runSafely(player, () -> action.accept(player, response)));
             }
         };
         return DialogAction.customClick(callback, ONCE);

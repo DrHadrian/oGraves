@@ -19,6 +19,7 @@ Supported: Paper 26.3 and Folia 26.3 (the same jar; not yet tested on a real Fol
 - `OpenDialogs` and `Diagnostics` updated to the shared Folia versions from oStats.
 - Tests: MockBukkit 4.134.1 (4.118.0 can't load paper-api 26.3 build 273).
 - CI boots a real Paper and a real Folia server with the plugin and runs `/grave` commands from the console; `./gradlew runFolia` starts a local Folia test server.
+- `/grave status` reads the config problems and the shared `Lang` lists through volatile fields: status runs on the caller's thread (on Folia a region thread), reload on the global thread.
 
 ## [1.2.0] - 2026-11-01
 

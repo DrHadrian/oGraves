@@ -290,6 +290,9 @@ public class Main extends JavaPlugin {
             // items on their way to a player go back into their grave first
             this.disableStep("return items that were on their way to a player", this.service::returnHandOvers);
         }
+        if (this.service != null && this.storage != null) {
+            this.disableStep("save the graves that couldn't be saved yet", this::saveRefusedOnStop);
+        }
         if (this.storage != null) {
             this.disableStep("close the storage", this.storage::close); // finishes every queued write first
         }
@@ -411,6 +414,11 @@ public class Main extends JavaPlugin {
         });
     }
 
+    /** Whether this plugin's own reload froze writes to read the graves, and from which data. */
+    private enum Reading { NONE, SAME_DATA, OTHER_DATA }
+
+    private volatile Reading reading = Reading.NONE;
+
     /**
      * Global thread. Reopens the storage when needed and then loads the graves from it: they are read
      * on the storage thread while writes wait ("data is being migrated"), and swapped in on the
@@ -419,6 +427,9 @@ public class Main extends JavaPlugin {
      * the storage was reopened.
      */
     private CompletableFuture<Boolean> reopenStorage(final StorageSettings settings, final boolean force) {
+        final StorageSettings before = this.storage.settings();
+        // The same place as before (it was locked, or reconnects), not another storage and not data a migration replaced.
+        final boolean sameData = !force && before != null && before.sameConnection(settings);
         return this.storage.reopen(settings, force, this.threads.async(), this.threads.global()).thenCompose(reopened -> {
             if (!reopened) {
                 return CompletableFuture.completedFuture(false);
@@ -428,18 +439,40 @@ public class Main extends JavaPlugin {
                 return CompletableFuture.completedFuture(true);
             }
             final boolean froze = this.storage.freeze();
+            if (froze) {
+                this.reading = sameData ? Reading.SAME_DATA : Reading.OTHER_DATA;
+            }
             return this.service.readAll().handleAsync((rows, error) -> {
                 if (froze) {
+                    this.reading = Reading.NONE;
                     this.storage.unfreeze();
                 }
                 if (error != null) {
                     this.getSLF4JLogger().error("Could not load the graves from the storage; the graves loaded before stay active", error);
                     return true;
                 }
-                this.service.apply(rows);
+                this.service.apply(rows, force);
                 this.service.showLoaded();
                 return true;
             }, this.threads.global());
         });
+    }
+
+    /**
+     * On disable: graves whose save was refused are written only where that is safe. Writes allowed,
+     * or this plugin's own reload of the same storage is reading it: written. A migration freeze (it
+     * may still be copying, or have replaced the active data; oGraves can't tell which), a reload of
+     * another storage, or a storage that is reconnecting: their contents go into the log for staff.
+     */
+    private void saveRefusedOnStop() {
+        final StorageManager.State state = this.storage.state();
+        final Reading now = this.reading;
+        if (state == StorageManager.State.READY || (state == StorageManager.State.MIGRATING && now == Reading.SAME_DATA)) {
+            this.service.saveRefusedOnStop(true, "");
+        } else if (state == StorageManager.State.LOCKED) {
+            this.service.saveRefusedOnStop(false, "storage-unavailable");
+        } else {
+            this.service.saveRefusedOnStop(false, now == Reading.NONE ? "migration" : "reload");
+        }
     }
 }

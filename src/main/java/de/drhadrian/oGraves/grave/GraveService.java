@@ -55,6 +55,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -134,6 +135,14 @@ public final class GraveService {
     private final Set<UUID> broken = ConcurrentHashMap.newKeySet();
     /** Items on their way from a grave to a player in another region, by hand-over id. */
     private final Map<UUID, HandOver> handOvers = new ConcurrentHashMap<>();
+    /** Graves whose save was refused (writes frozen or the storage reconnecting), by id: saved as soon as writes are allowed again. */
+    private final Map<UUID, Unsaved> unsaved = new ConcurrentHashMap<>();
+    /**
+     * Graves saved late, after a freeze ended: a copy a migration took during that freeze doesn't have
+     * this state. A reload that loads another storage (the "switch now" after a migration) writes it
+     * there too; any reload forgets them afterwards.
+     */
+    private final Map<UUID, Unsaved> savedLate = new ConcurrentHashMap<>();
     private volatile int skippedRows;
     private volatile PluginConfig config;
 
@@ -143,6 +152,20 @@ public final class GraveService {
      * way back into the grave (the player left, or the plugin is disabled).
      */
     private record HandOver(UUID id, Grave grave, List<GraveItem> items, int xp) {
+    }
+
+    /**
+     * The newest state of a grave that isn't in the storage yet. {@code live}: a loaded grave, whose
+     * record is taken when it is written (so it is never an old copy). Otherwise a finished grave:
+     * {@code finished} is its last record (looted, restored or removed), or null if it is to be
+     * deleted ({@code logging.history} off).
+     */
+    private record Unsaved(@Nullable Grave live, @Nullable GraveRecord finished) {
+
+        /** What it would write, or null for a delete. */
+        @Nullable GraveRecord record() {
+            return this.live != null ? this.live.record() : this.finished;
+        }
     }
 
     public GraveService(final Plugin plugin, final Threads threads, final Texts texts, final PluginConfig config, final StorageManager storage,
@@ -288,22 +311,67 @@ public final class GraveService {
 
     /** On startup: reads and loads every grave (nothing ticks yet, so waiting for the storage is fine). */
     public void loadAll() {
-        this.apply(this.readAll().join());
+        this.apply(this.readAll().join(), false);
     }
 
     /**
      * Replaces the loaded graves with the stored ones. Global thread (or startup); call
      * {@link #showLoaded()} afterwards.
+     *
+     * <p>A grave whose newest state isn't in {@code rows} (its save was refused, or it was saved late
+     * after a migration copied it) keeps that state: it is loaded from memory instead and saved, or
+     * not loaded at all if it was finished meanwhile. That only happens if {@code rows} have the grave
+     * as active or expired, so nothing is put into a storage that never had it. If the data was
+     * {@code replaced} on purpose (a migration into the active storage), nothing is written over it:
+     * refused saves go into the log for staff instead.
      */
-    public void apply(final List<GraveRecord> rows) {
+    public void apply(final List<GraveRecord> rows, final boolean replaced) {
+        final Map<UUID, Unsaved> refused = new HashMap<>(this.unsaved);
+        final Map<UUID, Unsaved> late = new HashMap<>(this.savedLate);
+        this.unsaved.clear();
+        this.savedLate.clear();
+        if (replaced) {
+            refused.forEach((id, entry) -> this.notSaved(id, entry, "storage-replaced"));
+            refused.clear();
+            late.clear(); // they were in the data that was replaced, like every other grave
+        }
+        final Map<UUID, Unsaved> newer = new HashMap<>(late);
+        newer.putAll(refused);
+        final Map<UUID, Unsaved> toSave = new HashMap<>();
+        final List<GraveRecord> use = new ArrayList<>(rows.size());
+        for (final GraveRecord row : rows) {
+            final Unsaved entry = newer.remove(row.id());
+            if (entry == null) {
+                use.add(row);
+                continue;
+            }
+            toSave.put(row.id(), entry);
+            if (entry.live() != null) {
+                use.add(entry.live().record()); // its state now, newer than the stored one
+            } // finished meanwhile: not loaded again
+        }
+        newer.keySet().retainAll(refused.keySet()); // late ones not in rows stay safe in the storage used before
+        newer.forEach((id, entry) -> {
+            if (entry.live() != null) {
+                this.notSaved(id, entry, "not-in-storage");
+            }
+        });
         this.clearLoaded();
         this.skippedRows = 0;
-        for (final GraveRecord row : rows) {
+        for (final GraveRecord row : use) {
             final Grave grave = this.fromRecord(row);
             if (grave != null) {
                 this.registry.add(grave);
             }
         }
+        toSave.forEach((id, entry) -> {
+            final Grave loaded = entry.live() != null ? this.registry.byId(id) : null;
+            if (loaded != null) {
+                this.save(loaded);
+            } else if (entry.live() == null) {
+                this.saveFinished(id, entry.finished());
+            }
+        });
         final long expired = this.registry.all().stream().filter(g -> !g.isActive()).count();
         this.logger.info("Loaded " + (this.registry.all().size() - expired) + " grave(s)"
             + (expired == 0 ? "." : " and " + expired + " expired grave(s) kept for the staff."));
@@ -1020,6 +1088,11 @@ public final class GraveService {
         if ((taken.isEmpty() && xp == 0) || !this.config.logHistory()) {
             return; // logging.history off: no new loot entries (the action log still has the line)
         }
+        if (this.storage.locked()) {
+            // Reconnecting (items that were on their way arrived meanwhile): the action log has the line.
+            this.logger.warn("Loot of grave " + grave.id() + " by " + looterName + " not added to the loot log: the storage is reconnecting.");
+            return;
+        }
         final BlockPos at = grave.base();
         this.storage.loots().add(new LootRecord(0, grave.id(), System.currentTimeMillis(), looter, looterName, grave.owner(),
             grave.ownerName(), kind.id(), GraveItems.encodeStacks(taken), GraveItems.countStacks(taken), xp,
@@ -1272,6 +1345,7 @@ public final class GraveService {
      * warns its owner and updates its countdown text.
      */
     public void tick() {
+        this.saveRefused();
         final Set<UUID> shown = this.displays.shownIds();
         for (final UUID id : shown) {
             if (this.registry.byId(id) == null) {
@@ -1575,12 +1649,9 @@ public final class GraveService {
         if (grave.placed()) {
             this.restoreBlocksSoon(grave, who);
         }
-        if (this.config.logHistory()) {
-            this.storage.graves().save(grave.record(state, System.currentTimeMillis(), actorName(who),
-                who instanceof final Player player ? player.getUniqueId() : null));
-        } else {
-            this.storage.graves().delete(grave.id());
-        }
+        this.saveFinished(grave.id(), this.config.logHistory()
+            ? grave.record(state, System.currentTimeMillis(), actorName(who), who instanceof final Player player ? player.getUniqueId() : null)
+            : null);
     }
 
     // ================================================================== notifications and joining
@@ -1674,13 +1745,129 @@ public final class GraveService {
 
     // ================================================================== persistence and lookups
 
+    /**
+     * Saves the grave. While writes are refused (a migration or a reload freezes them, or the storage
+     * reconnects), it is remembered and saved as soon as writes are allowed again ({@link #tick()},
+     * {@link #apply}); that happens when items on their way come back.
+     */
     public void save(final Grave grave) {
         if (!this.storage.writable()) {
-            // Every caller checks first; this only guards against new code paths.
-            this.logger.warn("Grave " + grave.id() + " was not saved: storage is " + this.storage.state() + ".");
+            if (this.unsaved.put(grave.id(), new Unsaved(grave, null)) == null) {
+                this.logger.warn("Grave " + grave.id() + " of " + grave.ownerName() + " can't be saved right now (storage "
+                    + this.storage.state() + "); it is saved as soon as writes are allowed again.");
+            }
             return;
         }
         this.storage.graves().save(grave.record());
+        this.unsaved.remove(grave.id());
+    }
+
+    /** Writes a finished grave's last record, or deletes it ({@code last} null); remembered while writes are refused. */
+    private void saveFinished(final UUID id, final @Nullable GraveRecord last) {
+        final Unsaved entry = new Unsaved(null, last);
+        if (!this.storage.writable()) {
+            this.unsaved.put(id, entry);
+            this.savedLate.remove(id);
+            return;
+        }
+        this.write(id, entry);
+        this.unsaved.remove(id);
+        if (this.savedLate.containsKey(id)) {
+            this.savedLate.put(id, entry); // a switch to a copy made during the freeze must see it finished too
+        }
+    }
+
+    private void write(final UUID id, final Unsaved entry) {
+        final GraveRecord record = entry.record();
+        if (record != null) {
+            this.storage.graves().save(record);
+        } else {
+            this.storage.graves().delete(id);
+        }
+    }
+
+    /** Saves what was refused, now that writes are allowed again. Global thread, every second. */
+    private void saveRefused() {
+        if (this.unsaved.isEmpty() || !this.storage.writable()) {
+            return;
+        }
+        for (final Map.Entry<UUID, Unsaved> refused : List.copyOf(this.unsaved.entrySet())) {
+            final UUID id = refused.getKey();
+            final Unsaved entry = refused.getValue();
+            final Grave grave = entry.live();
+            if (grave == null) {
+                if (this.unsaved.remove(id, entry)) {
+                    this.write(id, entry);
+                    this.savedLate.put(id, entry);
+                }
+            } else if (this.registry.byId(id) == grave) {
+                this.onGraveThread(grave, () -> {
+                    if (this.registry.byId(id) == grave && this.storage.writable() && this.unsaved.remove(id, entry)) {
+                        this.storage.graves().save(grave.record()); // its state now
+                        this.savedLate.put(id, entry);
+                    }
+                });
+            } // otherwise a reload replaced or dropped it meanwhile: its apply() decides
+        }
+    }
+
+    /**
+     * On disable, after the hand-overs went back: graves whose save was refused are written if
+     * {@code safe} (writes allowed, or a reload of the same storage is reading it), otherwise their
+     * contents go into the log for staff, with {@code reason}.
+     */
+    public void saveRefusedOnStop(final boolean safe, final String reason) {
+        for (final Map.Entry<UUID, Unsaved> refused : List.copyOf(this.unsaved.entrySet())) {
+            try {
+                if (safe) {
+                    this.write(refused.getKey(), refused.getValue());
+                } else {
+                    this.notSaved(refused.getKey(), refused.getValue(), reason);
+                }
+            } catch (final RuntimeException e) {
+                this.logger.error("Could not save grave " + refused.getKey() + " on stop", e);
+                this.notSaved(refused.getKey(), refused.getValue(), "error");
+            }
+        }
+        this.unsaved.clear();
+    }
+
+    /**
+     * A grave whose newest state can't be stored: its owner, place and everything it holds go into
+     * the server log and the action log ({@code GRAVE_NOT_SAVED}), so staff can give the items back.
+     */
+    private void notSaved(final UUID id, final Unsaved entry, final String reason) {
+        final GraveRecord record = entry.record();
+        if (record == null) {
+            this.logger.error("Grave " + id + " should have been deleted (logging.history is off) but couldn't be (" + reason
+                + "). If it is still listed, remove it with /grave remove; it is empty.");
+            return;
+        }
+        List<ItemStack> stacks;
+        try {
+            stacks = GraveItems.stacks(GraveItems.decode(record.contents()));
+        } catch (final IllegalArgumentException e) {
+            stacks = List.of();
+        }
+        final List<String> parts = new ArrayList<>();
+        for (final ItemStack stack : stacks) {
+            parts.add(stack.getAmount() + "x " + stack.getType().getKey());
+        }
+        this.logger.error("Grave " + id + " of " + record.ownerName() + " (" + record.owner() + ") at " + record.worldName() + " "
+            + record.x() + ", " + record.y() + ", " + record.z() + " (" + record.state() + ") could not be saved (" + reason
+            + "). What it holds now is only in this log: " + (parts.isEmpty() ? "nothing" : String.join(", ", parts)) + " and "
+            + record.xp() + " xp. Give it back to the owner by hand if the stored grave doesn't have it.");
+        final ActionLog log = this.actions;
+        if (log == null || !log.enabled()) {
+            return;
+        }
+        try {
+            log.automatic("GRAVE_NOT_SAVED").at(new BlockPos(record.world(), record.x(), record.y(), record.z())).with("grave", id)
+                .player("owner", record.ownerName(), record.owner()).with("state", record.state()).with("reason", reason)
+                .items("items", stacks).with("xp", record.xp()).write();
+        } catch (final RuntimeException e) {
+            this.logger.warn("Could not write the action log line GRAVE_NOT_SAVED for grave " + id, e);
+        }
     }
 
     /** The grave whose tombstone the player is looking at (up to {@value #TARGET_RANGE} blocks), or null. */

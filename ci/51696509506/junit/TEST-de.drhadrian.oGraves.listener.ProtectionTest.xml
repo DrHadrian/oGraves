@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.listener.ProtectionTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-25T00:50:07.146Z" hostname="runnervmee2he" time="0.141">
+  <properties/>
+  <testcase name="stillProtectedWhileTheStorageIsLocked()" classname="de.drhadrian.oGraves.listener.ProtectionTest" time="0.043"/>
+  <testcase name="playersCantBreakEitherBlock()" classname="de.drhadrian.oGraves.listener.ProtectionTest" time="0.035"/>
+  <testcase name="pistonsCantPushOrPullTheTombstone()" classname="de.drhadrian.oGraves.listener.ProtectionTest" time="0.028"/>
+  <testcase name="liquidsAndFireCantTouchIt()" classname="de.drhadrian.oGraves.listener.ProtectionTest" time="0.032"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

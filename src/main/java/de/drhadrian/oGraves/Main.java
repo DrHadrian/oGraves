@@ -38,14 +38,18 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.helpers.NOPLogger;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -427,6 +431,9 @@ public class Main extends JavaPlugin {
      * the storage was reopened.
      */
     private CompletableFuture<Boolean> reopenStorage(final StorageSettings settings, final boolean force) {
+        if (force) {
+            this.service.dataReplaced(); // remembered until a reload has loaded it, also if reconnecting fails now
+        }
         final StorageSettings before = this.storage.settings();
         // The same place as before (it was locked, or reconnects), not another storage and not data a migration replaced.
         final boolean sameData = !force && before != null && before.sameConnection(settings);
@@ -443,19 +450,31 @@ public class Main extends JavaPlugin {
                 this.reading = sameData ? Reading.SAME_DATA : Reading.OTHER_DATA;
             }
             return this.service.readAll().handleAsync((rows, error) -> {
-                if (froze) {
-                    this.reading = Reading.NONE;
-                    this.storage.unfreeze();
-                }
                 if (error != null) {
+                    this.endReading(froze);
                     this.getSLF4JLogger().error("Could not load the graves from the storage; the graves loaded before stay active", error);
-                    return true;
+                    return CompletableFuture.completedFuture(true);
                 }
-                this.service.apply(rows, force);
-                this.service.showLoaded();
-                return true;
-            }, this.threads.global());
+                // Writes stay paused until the graves are swapped in, so nothing is saved for a grave being replaced.
+                final CompletableFuture<Boolean> swapped = new CompletableFuture<>();
+                this.service.apply(rows, force, () -> {
+                    try {
+                        this.endReading(froze);
+                        this.service.showLoaded();
+                    } finally {
+                        swapped.complete(true);
+                    }
+                });
+                return swapped;
+            }, this.threads.global()).thenCompose(swapped -> swapped);
         });
+    }
+
+    private void endReading(final boolean froze) {
+        if (froze) {
+            this.reading = Reading.NONE;
+            this.storage.unfreeze();
+        }
     }
 
     /**
@@ -465,6 +484,19 @@ public class Main extends JavaPlugin {
      * another storage, or a storage that is reconnecting: their contents go into the log for staff.
      */
     private void saveRefusedOnStop() {
+        if (this.service.replacedPending()) {
+            // A migration replaced the data and no reload has loaded it yet: never written over.
+            this.service.saveRefusedOnStop(false, "storage-replaced");
+            return;
+        }
+        final StorageSettings next = this.nextStartSettings();
+        this.service.lateNotIn(next);
+        final StorageSettings writesGoTo = this.service.writesGoTo();
+        if (writesGoTo != null && (next == null || !writesGoTo.sameConnection(next))) {
+            // The next start uses another storage (switch now, or storage.type changed by hand).
+            this.service.saveRefusedOnStop(false, "storage-changed");
+            return;
+        }
         final StorageManager.State state = this.storage.state();
         final Reading now = this.reading;
         if (state == StorageManager.State.READY || (state == StorageManager.State.MIGRATING && now == Reading.SAME_DATA)) {
@@ -473,6 +505,18 @@ public class Main extends JavaPlugin {
             this.service.saveRefusedOnStop(false, "storage-unavailable");
         } else {
             this.service.saveRefusedOnStop(false, now == Reading.NONE ? "migration" : "reload");
+        }
+    }
+
+    /** The storage settings the next start will use: config.yml as it is on disk now (also after a change by hand); null if unreadable. */
+    private @Nullable StorageSettings nextStartSettings() {
+        try {
+            final YamlConfiguration yaml = new YamlConfiguration();
+            yaml.loadFromString(Files.readString(new File(this.getDataFolder(), "config.yml").toPath(), StandardCharsets.UTF_8));
+            return StorageSettings.load(yaml, this.getDataFolder(), NOPLogger.NOP_LOGGER);
+        } catch (final IOException | InvalidConfigurationException | RuntimeException e) {
+            this.getSLF4JLogger().warn("Could not read config.yml while stopping, so the storage of the next start is unknown", e);
+            return null;
         }
     }
 }

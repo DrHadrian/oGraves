@@ -739,4 +739,112 @@ class UnsavedGravesTest extends PluginTestBase {
         this.stop();
         assertTrue(lineWith(this.actionLog(), "GRAVE_NOT_SAVED").contains("items=unreadable"));
     }
+
+    // ------------------------------------------------------------------ re-audit probes (never merged)
+
+    /** R1: a stop in the second after a reload, before the pass saved the merged grave. */
+    @Test
+    void r1StopRightAfterAReload() throws Exception {
+        this.startDiamondHandOver();
+        this.startReconnectingReload();
+        this.returnEveryHandOver();
+        awaitGravesLoaded(this.server, this.storage());
+        assertEquals(1, field(this.service(), "unsaved", Map.class).size(), "precondition: not saved by the pass yet");
+        this.stop();
+        assertEquals(3, count(this.storedAfterStop(), Material.DIAMOND), "stored for the next start");
+    }
+
+    /** R2: the same after "switch now": the storage used next has the items. */
+    @Test
+    void r2StopRightAfterSwitchNowHasLoaded() throws Exception {
+        this.backDuringAMigrationToYaml();
+        this.ticks(SECOND);
+        this.plugin.configFile().set("storage.type", "yaml");
+        this.plugin.reload();
+        awaitGravesLoaded(this.server, this.storage());
+        assertEquals(1, field(this.service(), "unsaved", Map.class).size(), "precondition: not saved by the pass yet");
+        this.stop();
+        assertEquals(3, count(this.storedAfterStop(), Material.DIAMOND), "stored for the next start");
+    }
+
+    /** R3: items that left before a migration and come back only after it ended, then "switch now". */
+    @Test
+    void r3OnTheirWayDuringTheWholeMigration() throws Exception {
+        this.startDiamondHandOver();
+        this.startMigrationToYaml();
+        this.ticksUntil(() -> this.storage().writable(), "the migration ended");
+        this.returnEveryHandOver();
+        this.ticks(SECOND);
+        assertEquals(3, count(this.storedNow(), Material.DIAMOND), "precondition: saved in the old storage");
+        this.plugin.configFile().set("storage.type", "yaml");
+        this.plugin.reload();
+        awaitGravesLoaded(this.server, this.storage());
+        this.ticks(SECOND);
+        this.stop();
+        this.assertNotLostSilently(this.storedAfterStop());
+    }
+
+    /** R4: a real race: hand-overs end on another thread while the main thread swaps the graves in, many times. */
+    @Test
+    void r4HandOversEndOnAnotherThreadDuringTheSwap() throws Exception {
+        final int rounds = 400;
+        int deferredEnds = 0;
+        for (int round = 0; round < rounds; round++) {
+            this.grave = this.service().registry().byId(this.grave.id());
+            assertEquals(3, this.inGrave(Material.DIAMOND), "loaded before round " + round);
+            final List<GraveItem> rest = new ArrayList<>(this.grave.items());
+            final GraveItem diamonds = rest.stream().filter(i -> i.item().getType() == Material.DIAMOND).findFirst().orElseThrow();
+            rest.remove(diamonds);
+            call(this.service(), "startHandOver", new Class<?>[]{Grave.class, List.class, List.class, int.class},
+                this.grave, rest, List.of(diamonds), 0);
+            final Map<?, ?> handOvers = field(this.service(), "handOvers", Map.class);
+            final Object handOver = handOvers.values().iterator().next();
+            handOvers.clear();
+            assertTrue(this.storage().freeze());
+            final List<GraveRecord> rows = this.service().readAll().join();
+            final Thread[] endedOn = new Thread[1];
+            final Method end = GraveService.class.getDeclaredMethod("endHandOver", handOver.getClass(), List.class, int.class, int.class);
+            end.setAccessible(true);
+            final Runnable task = () -> {
+                endedOn[0] = Thread.currentThread();
+                try {
+                    end.invoke(this.service(), handOver, List.of(diamonds), 0, 0);
+                } catch (final ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            };
+            final Grave old = this.grave;
+            final java.util.concurrent.CyclicBarrier go = new java.util.concurrent.CyclicBarrier(2);
+            final int spin = (round % 40) * 500;
+            final CompletableFuture<Void> region = CompletableFuture.runAsync(() -> {
+                try {
+                    go.await();
+                    for (int i = 0; i < spin; i++) {
+                        Thread.onSpinWait();
+                    }
+                    call(this.service(), "outsideSwap", new Class<?>[]{Grave.class, Runnable.class}, old, task);
+                } catch (final Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            go.await();
+            final boolean[] swapped = new boolean[1];
+            this.service().apply(rows, false, () -> {
+                this.storage().unfreeze();
+                swapped[0] = true;
+            });
+            region.get(10, TimeUnit.SECONDS);
+            this.ticksUntil(() -> swapped[0] && endedOn[0] != null, "both sides done");
+            if (endedOn[0] == Thread.currentThread()) {
+                deferredEnds++;
+            }
+            this.ticks(SECOND);
+            final Grave now = this.service().registry().byId(this.grave.id());
+            assertEquals(3, count(now.items(), Material.DIAMOND), "loaded after round " + round);
+            assertEquals(5, count(now.items(), Material.BREAD), "bread after round " + round);
+            assertEquals(3, count(this.storedNow(), Material.DIAMOND), "stored after round " + round);
+        }
+        System.out.println("R4 rounds " + rounds + ", ends deferred by the swap " + deferredEnds);
+        assertFalse(this.actionLog().contains("GRAVE_NOT_SAVED"), "nothing logged as lost");
+    }
 }

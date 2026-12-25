@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.command.StorageCommandsTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-25T00:47:47.367Z" hostname="runnervmee2he" time="0.494">
+  <properties/>
+  <testcase name="copiesToAnEmptyTargetWithoutAskingThenSwitches()" classname="de.drhadrian.oGraves.command.StorageCommandsTest" time="0.136"/>
+  <testcase name="targetWithDataNeedsConfirmation()" classname="de.drhadrian.oGraves.command.StorageCommandsTest" time="0.113"/>
+  <testcase name="sameTypeIsRefused()" classname="de.drhadrian.oGraves.command.StorageCommandsTest" time="0.039"/>
+  <testcase name="unconfiguredMysqlIsRefused()" classname="de.drhadrian.oGraves.command.StorageCommandsTest" time="0.069"/>
+  <testcase name="migratingIntoTheActiveBackendReloadsIt()" classname="de.drhadrian.oGraves.command.StorageCommandsTest" time="0.133"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

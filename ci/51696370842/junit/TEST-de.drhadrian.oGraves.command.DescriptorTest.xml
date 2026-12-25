@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.command.DescriptorTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-25T00:47:47.346Z" hostname="runnervmee2he" time="0.014">
+  <properties/>
+  <testcase name="coreProtectIsOnlyASoftDependency()" classname="de.drhadrian.oGraves.command.DescriptorTest" time="0.003"/>
+  <testcase name="noCommandsSectionInPluginYml()" classname="de.drhadrian.oGraves.command.DescriptorTest" time="0.002"/>
+  <testcase name="wildcardsHoldExactlyTheirNodes()" classname="de.drhadrian.oGraves.command.DescriptorTest" time="0.002"/>
+  <testcase name="everyConstantIsDeclaredAndEveryDeclaredNodeIsAConstantOrWildcard()" classname="de.drhadrian.oGraves.command.DescriptorTest" time="0.003"/>
+  <testcase name="everythingDefaultsToFalseAndHasADescription()" classname="de.drhadrian.oGraves.command.DescriptorTest" time="0.001"/>
+  <testcase name="declaresFoliaSupport()" classname="de.drhadrian.oGraves.command.DescriptorTest" time="0.001"/>
+  <testcase name="allListsEveryConcreteNodeAndFollowsTheScheme()" classname="de.drhadrian.oGraves.command.DescriptorTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

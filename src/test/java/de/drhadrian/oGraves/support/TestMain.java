@@ -25,6 +25,8 @@ public class TestMain extends Main {
     public final Set<UUID> shownTexts = ConcurrentHashMap.newKeySet();
     /** Makes removing every display throw, like Folia does for entities on its shutdown thread. */
     public volatile boolean failHideAll;
+    /** Audit only: runs inside hideAll. */
+    public volatile Runnable onHideAll = () -> { };
     /** {@code logging.coreprotect} at each CoreProtect lookup (startup, reload), and what was found. */
     public final List<Boolean> blockLogRequests = new ArrayList<>();
     public final List<BlockLogs.Resolved> blockLogResults = new ArrayList<>();
@@ -65,6 +67,7 @@ public class TestMain extends Main {
                     throw new NullPointerException("simulated: Folia can't remove entities while it shuts down");
                 }
                 TestMain.this.shownTexts.clear();
+                TestMain.this.onHideAll.run();
             }
 
             @Override

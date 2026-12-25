@@ -49,6 +49,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 // Not final: MockBukkit subclasses the plugin class in tests.
 public class Main extends JavaPlugin {
@@ -327,19 +328,26 @@ public class Main extends JavaPlugin {
                 this.service.checkWritable(actor);
                 return;
             }
-            this.reload();
+            final CompletableFuture<Void> settled = this.reload();
             this.getSLF4JLogger().info(actor.getName() + " reloaded the configuration.");
-            this.diagnostics.afterReload(actor);
+            // The answer waits until a reopened storage is connected (or failed), so it reports the new one.
+            settled.whenComplete((v, error) -> {
+                if (error != null) {
+                    this.getSLF4JLogger().error("Error while loading the data from the reopened storage", error);
+                }
+                this.diagnostics.afterReload(actor);
+            });
         });
         return true;
     }
 
     /**
      * Re-reads config.yml and the lang files. If the storage settings changed (or the storage was
-     * locked), the old backend is flushed and closed and the graves are loaded from the new one.
-     * Global thread.
+     * locked), the new backend is opened off the game threads, the old one is flushed and closed,
+     * and the graves are loaded from the new one. Global thread; the future completes there once the
+     * new backend took over (right away when the storage stays).
      */
-    public void reload() {
+    public CompletableFuture<Void> reload() {
         this.dialogs.open().closeAll();
         this.service.menus().closeEverything();
         final Loaded loaded = this.loadConfig();
@@ -347,7 +355,7 @@ public class Main extends JavaPlugin {
             // Keep running exactly as before; the broken file is reported by the config check.
             this.getSLF4JLogger().warn("config.yml can't be read, so the settings loaded before stay active. Only the language files were reloaded.");
             this.translations.load(this.service.config().prefixName());
-            return;
+            return CompletableFuture.completedFuture(null);
         }
         final PluginConfig config = loaded.config();
         this.texts.defaultLocale(config.defaultLocale());
@@ -357,12 +365,14 @@ public class Main extends JavaPlugin {
         if (this.actionLog != null) {
             this.actionLog.enabled(config.logFiles());
         }
-        if (!this.reopenStorage(loaded.storage(), false)) {
-            // Same storage: the loaded graves stay, only their texts are drawn again.
-            this.displays.hideAll();
-            this.service.showLoaded();
-        }
-        this.deleteOldLogs(); // a new keep-days takes effect right away
+        return this.reopenStorage(loaded.storage(), false).thenAccept(reopened -> {
+            if (!reopened) {
+                // Same storage: the loaded graves stay, only their texts are drawn again.
+                this.displays.hideAll();
+                this.service.showLoaded();
+            }
+            this.deleteOldLogs(); // a new keep-days takes effect right away, on the storage active now
+        });
     }
 
     /**
@@ -370,48 +380,50 @@ public class Main extends JavaPlugin {
      * migration replaced the active backend's data), and loads the graves from it. If it can't be
      * opened the storage is locked afterwards.
      */
-    public void reloadStorage(final boolean force) {
+    public CompletableFuture<Void> reloadStorage(final boolean force) {
         final StorageSettings current = this.storage.settings();
         if (!this.configReadable && current == null) {
-            return; // the storage settings are unknown: stay locked
+            return CompletableFuture.completedFuture(null); // the storage settings are unknown: stay locked
         }
         final StorageSettings settings = this.configReadable
             ? StorageSettings.load(this.getConfig(), this.getDataFolder(), this.getSLF4JLogger()) : current;
-        if (!this.reopenStorage(settings, force)) {
-            this.displays.hideAll();
-            this.service.showLoaded();
-        }
+        return this.reopenStorage(settings, force).thenAccept(reopened -> {
+            if (!reopened) {
+                this.displays.hideAll();
+                this.service.showLoaded();
+            }
+        });
     }
 
     /**
      * Global thread. Reopens the storage when needed and then loads the graves from it: they are read
      * on the storage thread while writes wait ("data is being migrated"), and swapped in on the
      * global thread, so no game thread waits for the storage and the old graves stay protected until
-     * the new ones are in (as in oShops). Returns true if the storage was reopened.
+     * the new ones are in (as in oShops). Completes (on the global thread) once they are, with true if
+     * the storage was reopened.
      */
-    private boolean reopenStorage(final StorageSettings settings, final boolean force) {
-        if (force) {
-            this.storage.close();
-        }
-        if (!this.storage.reopen(settings)) {
-            return false;
-        }
-        if (this.storage.locked()) {
-            this.service.clearLoaded(); // tombstones stay protected by their hidden tag
-            return true;
-        }
-        final boolean froze = this.storage.freeze();
-        this.service.readAll().whenCompleteAsync((rows, error) -> {
-            if (froze) {
-                this.storage.unfreeze();
+    private CompletableFuture<Boolean> reopenStorage(final StorageSettings settings, final boolean force) {
+        return this.storage.reopen(settings, force, this.threads.async(), this.threads.global()).thenCompose(reopened -> {
+            if (!reopened) {
+                return CompletableFuture.completedFuture(false);
             }
-            if (error != null) {
-                this.getSLF4JLogger().error("Could not load the graves from the storage; the graves loaded before stay active", error);
-                return;
+            if (this.storage.locked()) {
+                this.service.clearLoaded(); // tombstones stay protected by their hidden tag
+                return CompletableFuture.completedFuture(true);
             }
-            this.service.apply(rows);
-            this.service.showLoaded();
-        }, this.threads.global());
-        return true;
+            final boolean froze = this.storage.freeze();
+            return this.service.readAll().handleAsync((rows, error) -> {
+                if (froze) {
+                    this.storage.unfreeze();
+                }
+                if (error != null) {
+                    this.getSLF4JLogger().error("Could not load the graves from the storage; the graves loaded before stay active", error);
+                    return true;
+                }
+                this.service.apply(rows);
+                this.service.showLoaded();
+                return true;
+            }, this.threads.global());
+        });
     }
 }

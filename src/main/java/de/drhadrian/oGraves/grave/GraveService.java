@@ -10,6 +10,7 @@ import de.drhadrian.oGraves.log.BlockLog;
 import de.drhadrian.oGraves.storage.GraveRecord;
 import de.drhadrian.oGraves.storage.LootRecord;
 import de.drhadrian.oGraves.storage.StorageManager;
+import de.drhadrian.oGraves.storage.StorageSettings;
 import de.drhadrian.oGraves.text.Msg;
 import de.drhadrian.oGraves.text.Palette;
 import de.drhadrian.oGraves.text.Texts;
@@ -55,6 +56,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -63,6 +65,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Consumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -134,6 +137,23 @@ public final class GraveService {
     private final Set<UUID> broken = ConcurrentHashMap.newKeySet();
     /** Items on their way from a grave to a player in another region, by hand-over id. */
     private final Map<UUID, HandOver> handOvers = new ConcurrentHashMap<>();
+    /** Graves whose save was refused (writes frozen or the storage reconnecting), by id: saved as soon as writes are allowed again. */
+    private final Map<UUID, Unsaved> unsaved = new ConcurrentHashMap<>();
+    /**
+     * Graves saved late, after a freeze ended (or saved for another reason while their refused save
+     * was still remembered): a copy a migration took during that freeze doesn't have this state. A
+     * reload that loads another storage (the "switch now" after a migration) writes it there too; any
+     * reload forgets them afterwards. On stop they are logged if the next start uses another storage.
+     */
+    private final Map<UUID, Late> savedLate = new ConcurrentHashMap<>();
+    /** A migration replaced the active data and no reload has loaded it yet (also while reconnecting failed). */
+    private volatile boolean replacedPending;
+    /**
+     * Held for writing while {@link #apply} swaps the graves in (global thread). The end of a hand-over
+     * (a region thread on Folia) runs only while it can get the read lock, otherwise a tick later, so
+     * it never changes a grave object that is being replaced. Nobody waits for it: both sides try.
+     */
+    private final ReentrantReadWriteLock swap = new ReentrantReadWriteLock();
     private volatile int skippedRows;
     private volatile PluginConfig config;
 
@@ -143,6 +163,24 @@ public final class GraveService {
      * way back into the grave (the player left, or the plugin is disabled).
      */
     private record HandOver(UUID id, Grave grave, List<GraveItem> items, int xp) {
+    }
+
+    /**
+     * The newest state of a grave that isn't in the storage yet. {@code live}: a loaded grave, whose
+     * record is taken when it is written (so it is never an old copy). Otherwise a finished grave:
+     * {@code finished} is its last record (looted, restored or removed), or null if it is to be
+     * deleted ({@code logging.history} off).
+     */
+    private record Unsaved(@Nullable Grave live, @Nullable GraveRecord finished) {
+
+        /** What it would write, or null for a delete. */
+        @Nullable GraveRecord record() {
+            return this.live != null ? this.live.record() : this.finished;
+        }
+    }
+
+    /** A late save and where it went ({@link #writesGoTo()} then; null if unknown). */
+    private record Late(Unsaved entry, @Nullable StorageSettings in) {
     }
 
     public GraveService(final Plugin plugin, final Threads threads, final Texts texts, final PluginConfig config, final StorageManager storage,
@@ -288,25 +326,129 @@ public final class GraveService {
 
     /** On startup: reads and loads every grave (nothing ticks yet, so waiting for the storage is fine). */
     public void loadAll() {
-        this.apply(this.readAll().join());
+        final List<GraveRecord> rows = this.readAll().join();
+        this.swap.writeLock().lock(); // free at startup: nothing else runs yet
+        try {
+            this.swapIn(rows, false);
+        } finally {
+            this.swap.writeLock().unlock();
+        }
     }
 
     /**
-     * Replaces the loaded graves with the stored ones. Global thread (or startup); call
-     * {@link #showLoaded()} afterwards.
+     * Global thread, while writes are still frozen: replaces the loaded graves with the stored ones,
+     * then runs {@code then} (also if that failed). If a hand-over is ending elsewhere right now, it
+     * tries again a tick later. Call {@link #showLoaded()} afterwards.
      */
-    public void apply(final List<GraveRecord> rows) {
+    public void apply(final List<GraveRecord> rows, final boolean replaced, final Runnable then) {
+        if (!this.swap.writeLock().tryLock()) {
+            this.threads.global().execute(() -> this.apply(rows, replaced, then));
+            return;
+        }
+        try {
+            this.swapIn(rows, replaced);
+        } finally {
+            this.swap.writeLock().unlock();
+            then.run();
+        }
+    }
+
+    /** A migration replaced the active data: remembered until a reload has loaded it ({@link #apply}). */
+    public void dataReplaced() {
+        this.replacedPending = true;
+    }
+
+    public boolean replacedPending() {
+        return this.replacedPending;
+    }
+
+    /**
+     * Swaps the graves in. A grave whose newest state isn't in {@code rows} (its save was refused, or it
+     * was saved late after a migration copied it) keeps that state: it is loaded from memory instead,
+     * or not loaded at all if it was finished meanwhile, and stays remembered, so the next pass saves
+     * it once writes are allowed again. Only graves that {@code rows} have (active or expired) are
+     * loaded, so nothing is put into a storage that never had it. If the data was {@code replaced} on
+     * purpose (a migration into the active storage, also one whose reconnect failed before), nothing
+     * is written over it: refused saves go into the log for staff instead.
+     */
+    private void swapIn(final List<GraveRecord> rows, final boolean replaced) {
+        final boolean dataReplaced = replaced || this.replacedPending;
+        this.replacedPending = false;
+        final Map<UUID, Unsaved> late = new HashMap<>();
+        this.savedLate.forEach((id, saved) -> late.put(id, saved.entry()));
+        this.savedLate.clear();
+        if (dataReplaced) {
+            late.clear(); // they were in the data that was replaced, like every other grave
+        }
         this.clearLoaded();
         this.skippedRows = 0;
         for (final GraveRecord row : rows) {
-            final Grave grave = this.fromRecord(row);
-            if (grave != null) {
-                this.registry.add(grave);
+            final Unsaved newer = late.remove(row.id());
+            if (newer == null || this.unsaved.containsKey(row.id())) {
+                this.load(row); // a refused save is newer still: merged below
+                continue;
+            }
+            if (newer.live() == null) {
+                this.unsaved.putIfAbsent(row.id(), newer); // finished meanwhile: not loaded, written by the next pass
+                continue;
+            }
+            final Grave loaded = this.load(newer.live().record()); // its state now, newer than the stored one
+            if (loaded != null) {
+                this.unsaved.putIfAbsent(row.id(), new Unsaved(loaded, null)); // so this storage gets it too
+            }
+        }
+        // Remembered states replace the stored ones. Repeated while saves come in meanwhile (one for a
+        // grave object that was just replaced, or between copying and clearing).
+        boolean again = true;
+        while (again) {
+            again = false;
+            for (final Map.Entry<UUID, Unsaved> remembered : List.copyOf(this.unsaved.entrySet())) {
+                final UUID id = remembered.getKey();
+                final Unsaved entry = remembered.getValue();
+                if (dataReplaced) {
+                    if (this.unsaved.remove(id, entry)) {
+                        this.notSaved(id, entry, "storage-replaced");
+                    }
+                    continue;
+                }
+                final Grave loaded = this.registry.byId(id);
+                if (entry.live() == null) {
+                    if (loaded != null) {
+                        this.registry.remove(loaded); // finished meanwhile: not loaded again
+                    }
+                    continue;
+                }
+                if (loaded == entry.live()) {
+                    continue;
+                }
+                if (loaded == null) {
+                    if (this.unsaved.remove(id, entry)) {
+                        this.notSaved(id, entry, "not-in-storage");
+                    }
+                    continue;
+                }
+                final Grave merged = this.fromRecord(entry.live().record());
+                if (merged == null) {
+                    continue; // logged by fromRecord; the stored grave stays loaded and the entry stale
+                }
+                this.registry.remove(loaded);
+                this.registry.add(merged);
+                this.unsaved.replace(id, entry, new Unsaved(merged, null));
+                again = true;
             }
         }
         final long expired = this.registry.all().stream().filter(g -> !g.isActive()).count();
         this.logger.info("Loaded " + (this.registry.all().size() - expired) + " grave(s)"
             + (expired == 0 ? "." : " and " + expired + " expired grave(s) kept for the staff."));
+    }
+
+    /** Loads one grave into the registry; null if it can't be loaded (logged). */
+    private @Nullable Grave load(final GraveRecord row) {
+        final Grave grave = this.fromRecord(row);
+        if (grave != null) {
+            this.registry.add(grave);
+        }
+        return grave;
     }
 
     private @Nullable Grave fromRecord(final GraveRecord row) {
@@ -880,7 +1022,7 @@ public final class GraveService {
             final LootPlanner.Result plan = LootPlanner.plan(before, handOver.items(), false);
             if (!plan.tookAnything()) {
                 Texts.send(player, Msg.of("ograves.loot.inventory-full"), Sounds.ERROR);
-                this.onGraveThread(grave, () -> this.endHandOver(handOver, handOver.items(), handOver.xp(), index));
+                this.afterHandOver(grave, () -> this.endHandOver(handOver, handOver.items(), handOver.xp(), index));
                 return;
             }
             this.apply(inventory, before, plan.inventory());
@@ -890,7 +1032,7 @@ public final class GraveService {
             Threads.forPlayer(player, () -> player.playSound(Sounds.RECEIVE));
             final List<ItemStack> got = plan.taken();
             final List<GraveItem> back = plan.remaining();
-            this.onGraveThread(grave, () -> {
+            this.afterHandOver(grave, () -> {
                 final Grave current = this.endHandOver(handOver, back, 0, index);
                 if (current != null) {
                     this.afterLoot(player, current, got, xp, kind);
@@ -914,10 +1056,31 @@ public final class GraveService {
         return handOver;
     }
 
+    /**
+     * Runs the end of a hand-over on the grave's thread, but never while {@link #apply} swaps the graves
+     * in: then a tick later, on the grave that is loaded by then.
+     */
+    private void afterHandOver(final Grave grave, final Runnable task) {
+        this.onGraveThread(grave, () -> this.outsideSwap(grave, task));
+    }
+
+    /** The grave's thread: {@code task} while no swap runs, otherwise again a tick later. */
+    private void outsideSwap(final Grave grave, final Runnable task) {
+        if (!this.swap.readLock().tryLock()) {
+            this.threads.global().execute(() -> this.afterHandOver(grave, task));
+            return;
+        }
+        try {
+            task.run();
+        } finally {
+            this.swap.readLock().unlock();
+        }
+    }
+
     /** The player left before the items arrived: they go back into the grave (on its thread). */
     private void returnHandOver(final HandOver handOver, final int index) {
         if (this.handOvers.remove(handOver.id()) != null) {
-            this.onGraveThread(handOver.grave(), () -> this.endHandOver(handOver, handOver.items(), handOver.xp(), index));
+            this.afterHandOver(handOver.grave(), () -> this.endHandOver(handOver, handOver.items(), handOver.xp(), index));
         }
     }
 
@@ -1019,6 +1182,12 @@ public final class GraveService {
                      final int xp) {
         if ((taken.isEmpty() && xp == 0) || !this.config.logHistory()) {
             return; // logging.history off: no new loot entries (the action log still has the line)
+        }
+        if (!this.storage.writable()) {
+            // Writes are paused (items that were on their way arrived meanwhile): the action log has the line.
+            this.logger.warn("Loot of grave " + grave.id() + " by " + looterName + " not added to the loot log: the storage is "
+                + this.storage.state() + ".");
+            return;
         }
         final BlockPos at = grave.base();
         this.storage.loots().add(new LootRecord(0, grave.id(), System.currentTimeMillis(), looter, looterName, grave.owner(),
@@ -1142,7 +1311,10 @@ public final class GraveService {
         }
         final List<ItemStack> all = GraveItems.stacks(items);
         final BlockPos at = new BlockPos(record.world(), record.x(), record.y(), record.z());
-        if (this.config.logHistory()) {
+        if (this.config.logHistory() && !this.storage.writable()) {
+            this.logger.warn("Restore of finished grave " + record.id() + " to " + receiver.getName()
+                + " not added to the loot log: the storage is " + this.storage.state() + ".");
+        } else if (this.config.logHistory()) {
             this.storage.loots().add(new LootRecord(0, record.id(), System.currentTimeMillis(), receiver.getUniqueId(), receiver.getName(),
                 record.owner(), record.ownerName(), LootKind.RESTORE.id(), GraveItems.encodeStacks(all), GraveItems.countStacks(all),
                 record.snapshotXp(), at.world(), at.x(), at.y(), at.z()));
@@ -1157,8 +1329,8 @@ public final class GraveService {
                 this.logger.warn("Could not write the action log line GRAVE_RESTORED for grave " + record.id(), e);
             }
         }
-        // Stays in the history, now as restored by this staff member.
-        this.storage.graves().save(new GraveRecord(record.id(), record.owner(), record.ownerName(), record.world(), record.worldName(),
+        // Stays in the history, now as restored by this staff member (remembered while writes are refused).
+        this.saveFinished(record.id(), new GraveRecord(record.id(), record.owner(), record.ownerName(), record.world(), record.worldName(),
             record.x(), record.y(), record.z(), record.style(), record.placedBase(), record.originalBase(), record.originalHead(),
             record.contents(), record.xp(), record.createdAt(), record.expiresAt(), GraveState.RESTORED.id(), false, record.warned(),
             record.trusted(), record.snapshot(), record.snapshotXp(), now, actorName(actor),
@@ -1272,6 +1444,7 @@ public final class GraveService {
      * warns its owner and updates its countdown text.
      */
     public void tick() {
+        this.saveRefused();
         final Set<UUID> shown = this.displays.shownIds();
         for (final UUID id : shown) {
             if (this.registry.byId(id) == null) {
@@ -1387,7 +1560,7 @@ public final class GraveService {
                 return; // already put back (the plugin is being disabled)
             }
             final Given given = this.giveRestored(grave, receiver, handOver.items(), handOver.xp());
-            this.onGraveThread(grave, () -> {
+            this.afterHandOver(grave, () -> {
                 final Grave current = this.endHandOver(handOver, List.of(), 0, 0);
                 if (current != null) {
                     this.restored(actor, current, receiver, given);
@@ -1575,12 +1748,9 @@ public final class GraveService {
         if (grave.placed()) {
             this.restoreBlocksSoon(grave, who);
         }
-        if (this.config.logHistory()) {
-            this.storage.graves().save(grave.record(state, System.currentTimeMillis(), actorName(who),
-                who instanceof final Player player ? player.getUniqueId() : null));
-        } else {
-            this.storage.graves().delete(grave.id());
-        }
+        this.saveFinished(grave.id(), this.config.logHistory()
+            ? grave.record(state, System.currentTimeMillis(), actorName(who), who instanceof final Player player ? player.getUniqueId() : null)
+            : null);
     }
 
     // ================================================================== notifications and joining
@@ -1674,13 +1844,175 @@ public final class GraveService {
 
     // ================================================================== persistence and lookups
 
+    /**
+     * Saves the grave. While writes are refused (a migration or a reload freezes them, or the storage
+     * reconnects), it is remembered and saved as soon as writes are allowed again ({@link #tick()},
+     * {@link #apply}); that happens when items on their way come back.
+     */
     public void save(final Grave grave) {
         if (!this.storage.writable()) {
-            // Every caller checks first; this only guards against new code paths.
-            this.logger.warn("Grave " + grave.id() + " was not saved: storage is " + this.storage.state() + ".");
+            if (this.unsaved.put(grave.id(), new Unsaved(grave, null)) == null) {
+                this.logger.warn("Grave " + grave.id() + " of " + grave.ownerName() + " can't be saved right now (storage "
+                    + this.storage.state() + "); it is saved as soon as writes are allowed again.");
+            }
             return;
         }
         this.storage.graves().save(grave.record());
+        this.savedNow(grave.id(), new Unsaved(grave, null));
+    }
+
+    /** Writes a finished grave's last record, or deletes it ({@code last} null); remembered while writes are refused. */
+    private void saveFinished(final UUID id, final @Nullable GraveRecord last) {
+        final Unsaved entry = new Unsaved(null, last);
+        if (!this.storage.writable()) {
+            this.unsaved.put(id, entry);
+            this.savedLate.remove(id);
+            return;
+        }
+        this.write(id, entry);
+        this.savedNow(id, entry);
+    }
+
+    /**
+     * After a write of {@code id}: a remembered refused save is done now, so it counts as saved late
+     * (a switch to a copy made during the freeze must get this state too, finished or not).
+     */
+    private void savedNow(final UUID id, final Unsaved entry) {
+        if (this.unsaved.remove(id) != null || this.savedLate.containsKey(id)) {
+            this.savedLate.put(id, new Late(entry, this.writesGoTo()));
+        }
+    }
+
+    /**
+     * Where writes go right now: the backend in use, with the active settings (while a reload opens
+     * another type, those already name the new one but the old backend still takes the writes).
+     * Null while the storage is locked.
+     */
+    public @Nullable StorageSettings writesGoTo() {
+        final StorageSettings settings = this.storage.settings();
+        if (settings == null || this.storage.locked()) {
+            return null;
+        }
+        return settings.withType(this.storage.backend().type());
+    }
+
+    private void write(final UUID id, final Unsaved entry) {
+        final GraveRecord record = entry.record();
+        if (record != null) {
+            this.storage.graves().save(record);
+        } else {
+            this.storage.graves().delete(id);
+        }
+    }
+
+    /**
+     * Saves what was refused, now that writes are allowed again. Global thread, every second. Not while
+     * a migration's replaced data waits for its reload: that one decides ({@link #apply}).
+     */
+    private void saveRefused() {
+        if (this.unsaved.isEmpty() || !this.storage.writable() || this.replacedPending) {
+            return;
+        }
+        for (final Map.Entry<UUID, Unsaved> refused : List.copyOf(this.unsaved.entrySet())) {
+            final UUID id = refused.getKey();
+            final Unsaved entry = refused.getValue();
+            final Grave grave = entry.live();
+            if (grave == null) {
+                if (this.unsaved.remove(id, entry)) {
+                    this.write(id, entry);
+                    this.savedLate.put(id, new Late(entry, this.writesGoTo()));
+                }
+            } else if (this.registry.byId(id) == grave) {
+                this.onGraveThread(grave, () -> {
+                    if (this.registry.byId(id) == grave && this.storage.writable() && !this.replacedPending
+                        && this.unsaved.remove(id, entry)) {
+                        this.storage.graves().save(grave.record()); // its state now
+                        this.savedLate.put(id, new Late(entry, this.writesGoTo()));
+                    }
+                });
+            } else if (this.unsaved.remove(id, entry)) {
+                // A grave object that was replaced by a reload since: its state can't be told from the loaded one's.
+                this.notSaved(id, entry, "reload");
+            }
+        }
+    }
+
+    /**
+     * On disable, after the hand-overs went back: graves whose save was refused are written if
+     * {@code safe} (writes allowed, or a reload of the same storage is reading it), otherwise their
+     * contents go into the log for staff, with {@code reason}. A grave object a reload replaced since
+     * is never written (it could be older than the loaded one): logged.
+     */
+    public void saveRefusedOnStop(final boolean safe, final String reason) {
+        for (final Map.Entry<UUID, Unsaved> refused : List.copyOf(this.unsaved.entrySet())) {
+            final Unsaved entry = refused.getValue();
+            try {
+                if (safe && (entry.live() == null || this.registry.byId(refused.getKey()) == entry.live())) {
+                    this.write(refused.getKey(), entry);
+                } else {
+                    this.notSaved(refused.getKey(), entry, safe ? "reload" : reason);
+                }
+            } catch (final RuntimeException e) {
+                this.logger.error("Could not save grave " + refused.getKey() + " on stop", e);
+                this.notSaved(refused.getKey(), entry, "error");
+            }
+        }
+        this.unsaved.clear();
+    }
+
+    /**
+     * On disable: graves saved late (after a migration copied them) into another storage than
+     * {@code next}, the one the next start uses (null: unknown), go into the log: that storage may
+     * hold an older state of them.
+     */
+    public void lateNotIn(final @Nullable StorageSettings next) {
+        for (final Map.Entry<UUID, Late> late : List.copyOf(this.savedLate.entrySet())) {
+            final StorageSettings in = late.getValue().in();
+            if (next == null || in == null || !in.sameConnection(next)) {
+                this.notSaved(late.getKey(), late.getValue().entry(), "storage-changed");
+            }
+        }
+    }
+
+    /**
+     * A grave whose newest state can't be stored: its owner, place and everything it holds go into
+     * the server log and the action log ({@code GRAVE_NOT_SAVED}), so staff can give the items back.
+     */
+    private void notSaved(final UUID id, final Unsaved entry, final String reason) {
+        final GraveRecord record = entry.record();
+        if (record == null) {
+            this.logger.error("Grave " + id + " should have been deleted (logging.history is off) but couldn't be (" + reason
+                + "). If it is still listed, remove it with /grave remove; it is empty.");
+            return;
+        }
+        List<ItemStack> stacks;
+        boolean unreadable = false;
+        try {
+            stacks = GraveItems.stacks(GraveItems.decode(record.contents()));
+        } catch (final IllegalArgumentException e) {
+            stacks = List.of();
+            unreadable = true;
+        }
+        final List<String> parts = new ArrayList<>();
+        for (final ItemStack stack : stacks) {
+            parts.add(stack.getAmount() + "x " + stack.getType().getKey());
+        }
+        final String holds = unreadable ? "unreadable item data (kept in the storage as it was)" : parts.isEmpty() ? "nothing" : String.join(", ", parts);
+        this.logger.error("Grave " + id + " of " + record.ownerName() + " (" + record.owner() + ") at " + record.worldName() + " "
+            + record.x() + ", " + record.y() + ", " + record.z() + " (" + record.state() + ") could not be saved (" + reason
+            + "). What it holds now is only in this log: " + holds + " and "
+            + record.xp() + " xp. Give it back to the owner by hand if the stored grave doesn't have it.");
+        final ActionLog log = this.actions;
+        if (log == null || !log.enabled()) {
+            return;
+        }
+        try {
+            final ActionLog.Entry line = log.automatic("GRAVE_NOT_SAVED").at(new BlockPos(record.world(), record.x(), record.y(), record.z()))
+                .with("grave", id).player("owner", record.ownerName(), record.owner()).with("state", record.state()).with("reason", reason);
+            (unreadable ? line.with("items", "unreadable") : line.items("items", stacks)).with("xp", record.xp()).write();
+        } catch (final RuntimeException e) {
+            this.logger.warn("Could not write the action log line GRAVE_NOT_SAVED for grave " + id, e);
+        }
     }
 
     /** The grave whose tombstone the player is looking at (up to {@value #TARGET_RANGE} blocks), or null. */

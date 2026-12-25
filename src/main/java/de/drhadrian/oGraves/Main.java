@@ -38,14 +38,18 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.helpers.NOPLogger;
 
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -290,6 +294,9 @@ public class Main extends JavaPlugin {
             // items on their way to a player go back into their grave first
             this.disableStep("return items that were on their way to a player", this.service::returnHandOvers);
         }
+        if (this.service != null && this.storage != null) {
+            this.disableStep("save the graves that couldn't be saved yet", this::saveRefusedOnStop);
+        }
         if (this.storage != null) {
             this.disableStep("close the storage", this.storage::close); // finishes every queued write first
         }
@@ -411,6 +418,11 @@ public class Main extends JavaPlugin {
         });
     }
 
+    /** Whether this plugin's own reload froze writes to read the graves, and from which data. */
+    private enum Reading { NONE, SAME_DATA, OTHER_DATA }
+
+    private volatile Reading reading = Reading.NONE;
+
     /**
      * Global thread. Reopens the storage when needed and then loads the graves from it: they are read
      * on the storage thread while writes wait ("data is being migrated"), and swapped in on the
@@ -419,6 +431,12 @@ public class Main extends JavaPlugin {
      * the storage was reopened.
      */
     private CompletableFuture<Boolean> reopenStorage(final StorageSettings settings, final boolean force) {
+        if (force) {
+            this.service.dataReplaced(); // remembered until a reload has loaded it, also if reconnecting fails now
+        }
+        final StorageSettings before = this.storage.settings();
+        // The same place as before (it was locked, or reconnects), not another storage and not data a migration replaced.
+        final boolean sameData = !force && before != null && before.sameConnection(settings);
         return this.storage.reopen(settings, force, this.threads.async(), this.threads.global()).thenCompose(reopened -> {
             if (!reopened) {
                 return CompletableFuture.completedFuture(false);
@@ -428,18 +446,77 @@ public class Main extends JavaPlugin {
                 return CompletableFuture.completedFuture(true);
             }
             final boolean froze = this.storage.freeze();
+            if (froze) {
+                this.reading = sameData ? Reading.SAME_DATA : Reading.OTHER_DATA;
+            }
             return this.service.readAll().handleAsync((rows, error) -> {
-                if (froze) {
-                    this.storage.unfreeze();
-                }
                 if (error != null) {
+                    this.endReading(froze);
                     this.getSLF4JLogger().error("Could not load the graves from the storage; the graves loaded before stay active", error);
-                    return true;
+                    return CompletableFuture.completedFuture(true);
                 }
-                this.service.apply(rows);
-                this.service.showLoaded();
-                return true;
-            }, this.threads.global());
+                // Writes stay paused until the graves are swapped in, so nothing is saved for a grave being replaced.
+                final CompletableFuture<Boolean> swapped = new CompletableFuture<>();
+                this.service.apply(rows, force, () -> {
+                    try {
+                        this.endReading(froze);
+                        this.service.showLoaded();
+                    } finally {
+                        swapped.complete(true);
+                    }
+                });
+                return swapped;
+            }, this.threads.global()).thenCompose(swapped -> swapped);
         });
+    }
+
+    private void endReading(final boolean froze) {
+        if (froze) {
+            this.reading = Reading.NONE;
+            this.storage.unfreeze();
+        }
+    }
+
+    /**
+     * On disable: graves whose save was refused are written only where that is safe. Writes allowed,
+     * or this plugin's own reload of the same storage is reading it: written. A migration freeze (it
+     * may still be copying, or have replaced the active data; oGraves can't tell which), a reload of
+     * another storage, or a storage that is reconnecting: their contents go into the log for staff.
+     */
+    private void saveRefusedOnStop() {
+        if (this.service.replacedPending()) {
+            // A migration replaced the data and no reload has loaded it yet: never written over.
+            this.service.saveRefusedOnStop(false, "storage-replaced");
+            return;
+        }
+        final StorageSettings next = this.nextStartSettings();
+        this.service.lateNotIn(next);
+        final StorageSettings writesGoTo = this.service.writesGoTo();
+        if (writesGoTo != null && (next == null || !writesGoTo.sameConnection(next))) {
+            // The next start uses another storage (switch now, or storage.type changed by hand).
+            this.service.saveRefusedOnStop(false, "storage-changed");
+            return;
+        }
+        final StorageManager.State state = this.storage.state();
+        final Reading now = this.reading;
+        if (state == StorageManager.State.READY || (state == StorageManager.State.MIGRATING && now == Reading.SAME_DATA)) {
+            this.service.saveRefusedOnStop(true, "");
+        } else if (state == StorageManager.State.LOCKED) {
+            this.service.saveRefusedOnStop(false, "storage-unavailable");
+        } else {
+            this.service.saveRefusedOnStop(false, now == Reading.NONE ? "migration" : "reload");
+        }
+    }
+
+    /** The storage settings the next start will use: config.yml as it is on disk now (also after a change by hand); null if unreadable. */
+    private @Nullable StorageSettings nextStartSettings() {
+        try {
+            final YamlConfiguration yaml = new YamlConfiguration();
+            yaml.loadFromString(Files.readString(new File(this.getDataFolder(), "config.yml").toPath(), StandardCharsets.UTF_8));
+            return StorageSettings.load(yaml, this.getDataFolder(), NOPLogger.NOP_LOGGER);
+        } catch (final IOException | InvalidConfigurationException | RuntimeException e) {
+            this.getSLF4JLogger().warn("Could not read config.yml while stopping, so the storage of the next start is unknown", e);
+            return null;
+        }
     }
 }

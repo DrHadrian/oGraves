@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.command.CommandTreeTest" tests="25" skipped="0" failures="0" errors="0" timestamp="2026-12-25T21:55:12.301Z" hostname="runnervmee2he" time="1.907">
+  <properties/>
+  <testcase name="consoleGetsTheStatusAsPlainEnglishLines()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.21"/>
+  <testcase name="rootIsHiddenWithoutAnyPermission()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.081"/>
+  <testcase name="helpListsOnlyAllowedCommands()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.1"/>
+  <testcase name="infoAndVersionReadThePluginMetadata()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.075"/>
+  <testcase name="historyListsOpenAndFinishedGravesNewestFirstWithARestoreButton()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.082"/>
+  <testcase name="lootLogShowsWhoTookWhat()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.055"/>
+  <testcase name="reloadRepliesOnceTheChecksRanAgain()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.124"/>
+  <testcase name="consoleConfirmsDestructiveCommandsByRepeatingThem()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.055"/>
+  <testcase name="consoleMayUseEverythingExceptPlayerOnlyNodes()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.064"/>
+  <testcase name="anUnknownFullIdIsReportedWhenTheCommandRuns()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.088"/>
+  <testcase name="restoringAFinishedGraveFromTheConsoleNeedsConfirmAndGivesTheSnapshot()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.094"/>
+  <testcase name="expiredListAndExtend()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.075"/>
+  <testcase name="ownerNamesIncludeOfflineGraveOwners()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.098"/>
+  <testcase name="playersOnlySeeTheSubcommandsTheyMayUse()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.083"/>
+  <testcase name="historyIsOnlyThereWithItsPermission()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.071"/>
+  <testcase name="trustingSomeoneElsesGraveIsRefused()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.06"/>
+  <testcase name="theLootPermissionAloneShowsTheRootButNoCommands()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.049"/>
+  <testcase name="executeAsUsesTheExecutorNotTheSender()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.059"/>
+  <testcase name="statusShowsEveryCheck()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.058"/>
+  <testcase name="ownListShowsActiveGravesWithTimeLeft()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.049"/>
+  <testcase name="trustByNameAndGraveIdThenUntrust()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.052"/>
+  <testcase name="restoreNeedsAReceiverWhenTheOwnerIsOffline()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.067"/>
+  <testcase name="graveIdsAreParsedAndSuggested()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.049"/>
+  <testcase name="numbersAreBounded()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.047"/>
+  <testcase name="removeByIdNeedsConfirmationToo()" classname="de.drhadrian.oGraves.command.CommandTreeTest" time="0.049"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

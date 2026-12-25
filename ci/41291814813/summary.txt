@@ -1,4 +1,0 @@
-run=41291814813
-sha=42c0b05777dbae34efc0a6ccbac9e064a8eb65a3
-ref=logging-history
-status=failure

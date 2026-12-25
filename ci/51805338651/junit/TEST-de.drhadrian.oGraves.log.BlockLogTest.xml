@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.log.BlockLogTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-25T15:15:22.964Z" hostname="runnervmee2he" time="0.401">
+  <properties/>
+  <testcase name="staffRemovingIsLoggedAsTheStaffMemberAndTheConsoleAsOGraves()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.075"/>
+  <testcase name="aRefusedLootLogsNothing()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.068"/>
+  <testcase name="aTombstoneIsLoggedAsPlacedByThePlayerWhoDied()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.028"/>
+  <testcase name="aFriendLootingIsLoggedAsTheFriend()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.027"/>
+  <testcase name="onlyCoreProtectLogUsesCoreProtectsClasses()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.031"/>
+  <testcase name="anExpiredGraveIsTakenAwayByOGraves()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.042"/>
+  <testcase name="replacedBlocksAreLoggedAsRemovedFirst()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.024"/>
+  <testcase name="lootingIsAClickByTheLooterAndEmptyingRemovesTheTombstoneAsThem()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.031"/>
+  <testcase name="turnedOffInTheConfigCoreProtectIsNotUsed()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.034"/>
+  <testcase name="withoutCoreProtectNothingIsLoggedAndGravesWorkAsBefore()" classname="de.drhadrian.oGraves.log.BlockLogTest" time="0.032"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

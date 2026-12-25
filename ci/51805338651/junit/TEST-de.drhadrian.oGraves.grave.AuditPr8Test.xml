@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.AuditPr8Test" tests="6" skipped="0" failures="6" errors="0" timestamp="2026-12-25T15:15:17.849Z" hostname="runnervmee2he" time="0.625">
+  <properties/>
+  <testcase name="p1bStopWhileSwitchNowReads()" classname="de.drhadrian.oGraves.grave.AuditPr8Test" time="0.138">
+    <failure message="org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+	at de.drhadrian.oGraves.grave.AuditPr8Test.assertNotLostSilently(AuditPr8Test.java:263)
+	at de.drhadrian.oGraves.grave.AuditPr8Test.p1bStopWhileSwitchNowReads(AuditPr8Test.java:287)
+</failure>
+  </testcase>
+  <testcase name="p2AnotherSaveBeforeTheTickThenSwitchNow()" classname="de.drhadrian.oGraves.grave.AuditPr8Test" time="0.13">
+    <failure message="org.opentest4j.AssertionFailedError: in the storage used now ==&gt; expected: &lt;3&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: in the storage used now ==&gt; expected: &lt;3&gt; but was: &lt;0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:601)
+	at de.drhadrian.oGraves.grave.AuditPr8Test.p2AnotherSaveBeforeTheTickThenSwitchNow(AuditPr8Test.java:301)
+</failure>
+  </testcase>
+  <testcase name="p3ReplacedDataSurvivesAFailedReconnect()" classname="de.drhadrian.oGraves.grave.AuditPr8Test" time="0.097">
+    <failure message="org.opentest4j.AssertionFailedError: the data the migration put there is still there ==&gt; expected: &lt;1&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: the data the migration put there is still there ==&gt; expected: &lt;1&gt; but was: &lt;0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:601)
+	at de.drhadrian.oGraves.grave.AuditPr8Test.p3ReplacedDataSurvivesAFailedReconnect(AuditPr8Test.java:337)
+</failure>
+  </testcase>
+  <testcase name="p4ItemsComeBackWhileTheReloadSwapsTheGravesIn()" classname="de.drhadrian.oGraves.grave.AuditPr8Test" time="0.095">
+    <failure message="org.opentest4j.AssertionFailedError: the diamonds are in the loaded grave ==&gt; expected: &lt;3&gt; but was: &lt;0&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: the diamonds are in the loaded grave ==&gt; expected: &lt;3&gt; but was: &lt;0&gt;
+	at org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:601)
+	at de.drhadrian.oGraves.grave.AuditPr8Test.p4ItemsComeBackWhileTheReloadSwapsTheGravesIn(AuditPr8Test.java:365)
+</failure>
+  </testcase>
+  <testcase name="p5RestoreFromHistoryWhileLocked()" classname="de.drhadrian.oGraves.grave.AuditPr8Test" time="0.059">
+    <failure message="org.opentest4j.AssertionFailedError: items were given, but no log line says so ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: items were given, but no log line says so ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+	at de.drhadrian.oGraves.grave.AuditPr8Test.p5RestoreFromHistoryWhileLocked(AuditPr8Test.java:385)
+</failure>
+  </testcase>
+  <testcase name="p1StopRightAfterSwitchNow()" classname="de.drhadrian.oGraves.grave.AuditPr8Test" time="0.103">
+    <failure message="org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;" type="org.opentest4j.AssertionFailedError">org.opentest4j.AssertionFailedError: diamonds neither in the storage used next (0) nor in the log ==&gt; expected: &lt;true&gt; but was: &lt;false&gt;
+	at org.junit.jupiter.api.Assertions.assertTrue(Assertions.java:232)
+	at de.drhadrian.oGraves.grave.AuditPr8Test.assertNotLostSilently(AuditPr8Test.java:263)
+	at de.drhadrian.oGraves.grave.AuditPr8Test.p1StopRightAfterSwitchNow(AuditPr8Test.java:275)
+</failure>
+  </testcase>
+  <system-out><![CDATA[P4 storage state inside apply: READY
+P4 loaded 0 stored 3
+P4 stored after the next save 0
+P5 threw java.lang.IllegalStateException: Storage is locked: test: reconnecting
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.storage.StorageMigratorTest" tests="24" skipped="0" failures="0" errors="0" timestamp="2026-12-25T21:59:33.708Z" hostname="runnervmee2he" time="3.026">
+  <properties/>
+  <testcase name="YAML -&gt; SQLITE (SQLITE)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.021"/>
+  <testcase name="YAML -&gt; MYSQL (MARIADB)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.055"/>
+  <testcase name="YAML -&gt; MYSQL (MYSQL)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.085"/>
+  <testcase name="SQLITE -&gt; YAML (SQLITE)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.019"/>
+  <testcase name="SQLITE -&gt; MYSQL (MARIADB)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.075"/>
+  <testcase name="SQLITE -&gt; MYSQL (MYSQL)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.088"/>
+  <testcase name="MYSQL -&gt; YAML (MARIADB)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.038"/>
+  <testcase name="MYSQL -&gt; YAML (MYSQL)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.095"/>
+  <testcase name="MYSQL -&gt; SQLITE (MARIADB)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.078"/>
+  <testcase name="MYSQL -&gt; SQLITE (MYSQL)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.057"/>
+  <testcase name="cancellingRollsTheTargetBack()" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="1.56"/>
+  <testcase name="emptySourceEmptiesNothingAndNeedsNoBackup()" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.009"/>
+  <testcase name="YAML -&gt; SQLITE (SQLITE)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.021"/>
+  <testcase name="YAML -&gt; MYSQL (MARIADB)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.038"/>
+  <testcase name="YAML -&gt; MYSQL (MYSQL)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.055"/>
+  <testcase name="SQLITE -&gt; YAML (SQLITE)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.016"/>
+  <testcase name="SQLITE -&gt; MYSQL (MARIADB)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.038"/>
+  <testcase name="SQLITE -&gt; MYSQL (MYSQL)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.144"/>
+  <testcase name="MYSQL -&gt; YAML (MARIADB)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.039"/>
+  <testcase name="MYSQL -&gt; YAML (MYSQL)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.075"/>
+  <testcase name="MYSQL -&gt; SQLITE (MARIADB)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.04"/>
+  <testcase name="MYSQL -&gt; SQLITE (MYSQL)" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.064"/>
+  <testcase name="cancellingAYamlTargetRestoresItsFiles()" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.048"/>
+  <testcase name="largeDataIsCopiedInBatches()" classname="de.drhadrian.oGraves.storage.StorageMigratorTest" time="0.247"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

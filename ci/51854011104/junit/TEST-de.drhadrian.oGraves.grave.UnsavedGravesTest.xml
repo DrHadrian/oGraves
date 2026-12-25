@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.drhadrian.oGraves.grave.UnsavedGravesTest" tests="22" skipped="0" failures="0" errors="0" timestamp="2026-12-25T21:59:29.020Z" hostname="runnervmee2he" time="1.588">
+  <properties/>
+  <testcase name="aRestoreFromTheHistoryArrivingWhileLocked()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.043"/>
+  <testcase name="unreadableItemsAreLoggedAsUnreadable()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.046"/>
+  <testcase name="aLootArrivingDuringAFreezeWritesNoLootEntry()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.025"/>
+  <testcase name="itemsComeBackWhileTheReloadSwapsTheGravesIn()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.076"/>
+  <testcase name="aHandOverEndingOnAnotherThreadWaitsForTheSwap()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.225"/>
+  <testcase name="aRealMigrationIntoTheActiveStorageWithARefusedSave()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.127"/>
+  <testcase name="theServerStopsWhileSwitchNowReads()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.059"/>
+  <testcase name="aPlayerLeavesDuringTheFreezeThenANormalRestart()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.04"/>
+  <testcase name="theServerStopsDuringAMigration()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.097"/>
+  <testcase name="theInventoryIsFullDuringTheFreezeThenAReload()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.102"/>
+  <testcase name="anotherSaveBeforeThePassThenSwitchNow()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.086"/>
+  <testcase name="theServerStopsRightAfterSwitchNow()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.055"/>
+  <testcase name="storageTypeChangedByHandThenARestart()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.051"/>
+  <testcase name="replacedDataSurvivesAFailedReconnect()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.089"/>
+  <testcase name="historyOffEmptiedRightAfterTheMigrationThenSwitchNow()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.118"/>
+  <testcase name="aMigrationToAnotherStorageThenSwitchNow()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.085"/>
+  <testcase name="itemsTakenAfterTheFreezeAreNotWrittenBack()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.046"/>
+  <testcase name="theServerStopsDuringAReload()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.041"/>
+  <testcase name="theServerStopsWhileAReloadReconnects()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.023"/>
+  <testcase name="replacedDataSurvivesAStopDuringTheReloadAfterAFailedReconnect()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.082"/>
+  <testcase name="aGraveRestoredDuringAReloadDoesntComeBack()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.042"/>
+  <testcase name="aRestoreFromTheHistoryArrivingDuringAFreeze()" classname="de.drhadrian.oGraves.grave.UnsavedGravesTest" time="0.021"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
